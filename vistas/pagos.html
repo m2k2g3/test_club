@@ -135,10 +135,11 @@
 
                             <div class="col-md-6" id="bloquePrestamo">
                                 <label for="codigoPrestamo" class="form-label">
-                                    <i class="bi bi-file-earmark-text text-purple"></i> N° Préstamo Relacionado
+                                    <i class="bi bi-file-earmark-text text-purple"></i> Préstamo *
                                 </label>
-                                <input type="text" class="form-control" id="codigoPrestamo"
-                                    placeholder="Ej: PREST-2026-004 (Si aplica)">
+                                <select class="form-select" id="codigoPrestamo" required>
+                                    <option value="" disabled selected>Cargando préstamos...</option>
+                                </select>
                             </div>
 
                             <div class="col-md-4">
@@ -248,44 +249,7 @@
         </div>
     </div>
 
-    <!-- Scripts para fecha actual y cálculo automático de total -->
-    <script>
-        // Establecer fecha y hora actual en el input datetime-local
-        const now = new Date();
-        const year = now.getFullYear();
-        const month = String(now.getMonth() + 1).padStart(2, '0');
-        const day = String(now.getDate()).padStart(2, '0');
-        const hours = String(now.getHours()).padStart(2, '0');
-        const minutes = String(now.getMinutes()).padStart(2, '0');
-        document.getElementById('fechaPago').value = `${year}-${month}-${day}T${hours}:${minutes}`;
-
-        // Cálculo dinámico de total
-        const montoBaseInput = document.getElementById('montoBase');
-        const descuentoInput = document.getElementById('descuentoRecargo');
-        const totalNetoTexto = document.getElementById('totalNeto');
-
-        function calcularTotal() {
-            const base = parseFloat(montoBaseInput.value) || 0;
-            const extra = parseFloat(descuentoInput.value) || 0;
-            const total = Math.max(0, base + extra);
-            totalNetoTexto.textContent = '$ ' + total.toLocaleString('es-CO') + ' COP';
-        }
-
-        montoBaseInput.addEventListener('input', calcularTotal);
-        descuentoInput.addEventListener('input', calcularTotal);
-
-        document.getElementById('formPagos').addEventListener('submit', function (e) {
-            e.preventDefault();
-            const asociado = document.getElementById('nombreAsociado').value.trim();
-            const monto = parseFloat(montoBaseInput.value) || 0;
-            if (!asociado || monto <= 0) {
-                alert('Por favor ingrese el nombre del asociado y un monto válido.');
-                return;
-            }
-            alert('¡Pago de $ ' + monto.toLocaleString('es-CO') + ' COP registrado con éxito para ' + asociado + '!');
-            window.location.href = 'dashboard.html';
-        });
-    </script>
+    <script src="../controllers/pagos.js"></script>
 </body>
 
 </html>

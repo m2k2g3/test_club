@@ -74,6 +74,17 @@ try {
 
     switch ($metodo) {
         case "GET":
+            if (($_GET["accion"] ?? "") === "reparto") {
+                $idActividad = validarID($_GET["idActividad"] ?? null);
+                $resultado = [
+                    "success" => true,
+                    "rol"     => $_SESSION["rol"],
+                    "reparto" => $actividad->reparto($idActividad)
+                ];
+                http_response_code(200);
+                break;
+            }
+
             $resultado = [
                 "success"     => true,
                 "rol"         => $_SESSION["rol"],
@@ -83,7 +94,29 @@ try {
             break;
 
         case "POST":
-            $datos = validarActividades(leerDatos());
+            $entrada = leerDatos();
+            if (($entrada["accion"] ?? "") === "participar") {
+                $idActividad = validarID($entrada["idActividad"] ?? null);
+                $documento = trim((string)($entrada["documento"] ?? ""));
+                if (!preg_match('/^\d{5,15}$/', $documento)) {
+                    http_response_code(400);
+                    throw new Exception("Ingrese una cédula válida");
+                }
+                $participante = $actividad->participar($idActividad, $documento);
+                $resultado = [
+                    "success"      => true,
+                    "mensaje"      => "Asociado inscrito en la actividad.",
+                    "message"      => "Asociado inscrito en la actividad.",
+                    "participante" => $participante,
+                    "reparto"      => $actividad->reparto($idActividad)
+                ];
+                http_response_code(201);
+                break;
+            }
+
+            $datos = validarActividades($entrada);
+            // El recaudo final se registra al cerrar la actividad, no al crearla.
+            $datos["totalRecaudado"] = 0;
             $actividad->guardar($datos);
             $resultado = [
                 "success" => true,
@@ -111,6 +144,23 @@ try {
 
         case "DELETE":
             $datos = leerDatos();
+            if (($datos["accion"] ?? "") === "quitar") {
+                $idParticipacion = validarID($datos["idParticipacion"] ?? null);
+                if (!$actividad->quitarParticipacion($idParticipacion)) {
+                    http_response_code(404);
+                    throw new Exception("No se encontró la participación");
+                }
+                $resultado = [
+                    "success" => true,
+                    "mensaje" => "El asociado ya no participa en la actividad.",
+                    "message" => "El asociado ya no participa en la actividad."
+                ];
+                if (!empty($datos["idActividad"])) {
+                    $resultado["reparto"] = $actividad->reparto(validarID($datos["idActividad"]));
+                }
+                break;
+            }
+
             $idActividad = validarID($datos["idActividad"] ?? null);
 
             if (!$actividad->eliminar($idActividad)) {

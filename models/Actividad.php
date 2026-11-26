@@ -33,6 +33,111 @@ class Actividad
         ]);
     }
 
+    /**
+     * Inscribe a un asociado en una actividad. La participación es voluntaria.
+     */
+    public function participar(int $idActividad, string $documento): array
+    {
+        $actividad = $this->obtenerPorId($idActividad);
+        if (!$actividad) {
+            throw new Exception("No se encontró la actividad");
+        }
+
+        $sqlAsociado = "SELECT idAsociado, documento, nombres, apellidos
+                        FROM asociados WHERE documento = :documento LIMIT 1";
+        $consultaAsociado = $this->conexion->prepare($sqlAsociado);
+        $consultaAsociado->execute([":documento" => $documento]);
+        $asociado = $consultaAsociado->fetch();
+        if (!$asociado) {
+            throw new Exception("No hay un asociado con esa cédula");
+        }
+
+        $sqlExiste = "SELECT idParticipacion FROM actividades_asociado
+                      WHERE idAsociado = :idAsociado AND idActividad = :idActividad LIMIT 1";
+        $consultaExiste = $this->conexion->prepare($sqlExiste);
+        $consultaExiste->execute([
+            ":idAsociado"  => $asociado["idAsociado"],
+            ":idActividad" => $idActividad
+        ]);
+        if ($consultaExiste->fetch()) {
+            throw new Exception("Ese asociado ya está inscrito en la actividad");
+        }
+
+        $sql = "INSERT INTO actividades_asociado (idAsociado, idActividad)
+                VALUES (:idAsociado, :idActividad)";
+        $consulta = $this->conexion->prepare($sql);
+        $consulta->execute([
+            ":idAsociado"  => $asociado["idAsociado"],
+            ":idActividad" => $idActividad
+        ]);
+
+        return [
+            "idParticipacion" => (int)$this->conexion->lastInsertId(),
+            "idAsociado"      => (int)$asociado["idAsociado"],
+            "documento"       => $asociado["documento"],
+            "nombres"         => $asociado["nombres"],
+            "apellidos"       => $asociado["apellidos"]
+        ];
+    }
+
+    public function quitarParticipacion(int $idParticipacion): bool
+    {
+        $sql = "DELETE FROM actividades_asociado WHERE idParticipacion = :idParticipacion";
+        $consulta = $this->conexion->prepare($sql);
+        $consulta->execute([":idParticipacion" => $idParticipacion]);
+        return $consulta->rowCount() > 0;
+    }
+
+    /**
+     * 50% queda en el fondo del club y el 50% se reparte entre quienes participaron.
+     * Si el total aún es 0, la actividad no se ha cerrado.
+     */
+    public function reparto(int $idActividad): array
+    {
+        $actividad = $this->obtenerPorId($idActividad);
+        if (!$actividad) {
+            throw new Exception("No se encontró la actividad");
+        }
+
+        $sql = "SELECT aa.idParticipacion, a.idAsociado, a.documento, a.nombres, a.apellidos, a.telefono, a.email
+                FROM actividades_asociado aa
+                INNER JOIN asociados a ON aa.idAsociado = a.idAsociado
+                WHERE aa.idActividad = :idActividad
+                ORDER BY a.apellidos, a.nombres";
+        $consulta = $this->conexion->prepare($sql);
+        $consulta->execute([":idActividad" => $idActividad]);
+        $asociados = $consulta->fetchAll();
+
+        $total = (float)$actividad["totalRecaudado"];
+        $fondoClub = $total * 0.50;
+        $fondoAsociados = $total * 0.50;
+        $cantidad = count($asociados);
+        $gananciaPorAsociado = $cantidad > 0 ? $fondoAsociados / $cantidad : 0.0;
+
+        return [
+            "idActividad"          => (int)$actividad["idActividad"],
+            "nombreActividad"      => $actividad["nombreActividad"],
+            "fechaEvento"          => $actividad["fechaEvento"],
+            "municipio"            => $actividad["municipio"],
+            "totalRecaudado"       => $total,
+            "fondoClub"            => $fondoClub,
+            "fondoAsociados"       => $fondoAsociados,
+            "participantes"        => $cantidad,
+            "gananciaPorAsociado"  => $gananciaPorAsociado,
+            "recaudoPendiente"     => $total <= 0,
+            "asociados"            => $asociados
+        ];
+    }
+
+    private function obtenerPorId(int $idActividad): ?array
+    {
+        $sql = "SELECT * FROM actividades WHERE idActividad = :idActividad";
+        $consulta = $this->conexion->prepare($sql);
+        $consulta->execute([":idActividad" => $idActividad]);
+        $fila = $consulta->fetch();
+        return $fila ?: null;
+    }
+
     public function eliminar(int $idActividad): bool
     {
         $sql = "DELETE FROM actividades WHERE idActividad = :idActividad";

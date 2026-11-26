@@ -53,6 +53,8 @@ try {
     $rol = !empty($asociado['rol']) ? strtolower((string)$asociado['rol']) : 'asociado';
     $_SESSION["rol"] = $rol;
     $_SESSION["email"] = $asociado['email'] ?? $email;
+    $_SESSION["idAsociado"] = (int)($asociado['idAsociado'] ?? 0);
+    $_SESSION["documento"] = (string)($asociado['documento'] ?? '');
 
     $nombreCompleto = trim(($asociado['nombres'] ?? '') . ' ' . ($asociado['apellidos'] ?? ''));
     if ($nombreCompleto === '') {

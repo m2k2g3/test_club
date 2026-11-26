@@ -26,7 +26,7 @@
 
         <div class="barra-acciones">
             <p class="descripcion-pagina">
-                Consulta las actividades programadas y su información.
+                Consulta las actividades programadas. Al crear una actividad el total recaudado queda en 0; el recaudo se registra al finalizar.
             </p>
             <button id="nuevaActividad" class="btn-nueva d-none" type="button">
                 <i class="bi bi-plus-lg"></i>
@@ -102,7 +102,7 @@
 
                         <div id="campoTotalRecaudado" class="campo-grupo d-none">
                             <label for="totalRecaudado" class="form-label">
-                                Total recaudado (opcional; completar al finalizar)
+                                Total recaudado al finalizar la actividad
                             </label>
                             <input type="number" class="form-control" id="totalRecaudado" min="0" step="0.01"
                                 placeholder="Ej.: 1500000.00" />
@@ -114,6 +114,47 @@
                         <button id="guardarActividad" type="submit" class="btn-guardar">Guardar actividad</button>
                     </div>
                 </form>
+            </div>
+        </div>
+    </div>
+
+    <div class="modal fade" id="modalReparto" tabindex="-1" aria-labelledby="tituloModalReparto" aria-hidden="true">
+        <div class="modal-dialog modal-lg">
+            <div class="modal-content modal-actividad">
+                <div class="modal-header">
+                    <h2 class="modal-title" id="tituloModalReparto">Participantes y reparto</h2>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+                </div>
+                <div class="modal-body">
+                    <p id="resumenReparto" class="descripcion-pagina mb-3"></p>
+
+                    <form id="formParticipante" class="row g-2 align-items-end mb-3 d-none">
+                        <div class="col-md-8">
+                            <label for="documentoParticipante" class="form-label">Cédula del asociado</label>
+                            <input type="text" class="form-control" id="documentoParticipante" inputmode="numeric" maxlength="15" required>
+                        </div>
+                        <div class="col-md-4">
+                            <button type="submit" class="btn-guardar w-100">Inscribir</button>
+                        </div>
+                    </form>
+
+                    <div class="table-responsive">
+                        <table class="table tabla-actividades mb-0">
+                            <thead>
+                                <tr>
+                                    <th>Documento</th>
+                                    <th>Nombres</th>
+                                    <th>Apellidos</th>
+                                    <th id="columnaQuitar" class="d-none">Quitar</th>
+                                </tr>
+                            </thead>
+                            <tbody id="listaParticipantes"></tbody>
+                        </table>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn-cancelar" data-bs-dismiss="modal">Cerrar</button>
+                </div>
             </div>
         </div>
     </div>

@@ -277,75 +277,7 @@
         </div>
     </div>
 
-    <!-- Esta cosa se queda -->
-    <!-- Script de cálculo automático de cuota de crédito -->
-    <script>
-        // Establecer fecha por defecto (hoy) y primera cuota (+1 mes)
-        const hoy = new Date();
-        const fSolicitud = document.getElementById('fechaSolicitud');
-        const fPrimeraCuota = document.getElementById('fechaPrimeraCuota');
-
-        fSolicitud.value = hoy.toISOString().split('T')[0];
-
-        const fechaCuota = new Date(hoy);
-        fechaCuota.setMonth(fechaCuota.getMonth() + 1);
-        fPrimeraCuota.value = fechaCuota.toISOString().split('T')[0];
-
-        // Simulador en vivo
-        const inputMonto = document.getElementById('montoPrestamo');
-        const selectPlazo = document.getElementById('plazoMeses');
-        const inputTasa = document.getElementById('tasaInteres');
-
-        const textoCuota = document.getElementById('cuotaMensualSimulada');
-        const textoIntereses = document.getElementById('totalInteresesSimulados');
-        const textoTotal = document.getElementById('totalPagarSimulado');
-
-        function calcularSimulacion() {
-            const monto = parseFloat(inputMonto.value) || 0;
-            const plazo = parseInt(selectPlazo.value) || 12;
-            const tasaMensual = (parseFloat(inputTasa.value) || 0) / 100;
-
-            if (monto <= 0 || plazo <= 0) {
-                textoCuota.textContent = '$ 0 COP';
-                textoIntereses.textContent = '$ 0 COP';
-                textoTotal.textContent = '$ 0 COP';
-                return;
-            }
-
-            let cuota = 0;
-            if (tasaMensual > 0) {
-                // Fórmula de amortización francesa: C = P * (i * (1+i)^n) / ((1+i)^n - 1)
-                cuota = monto * (tasaMensual * Math.pow(1 + tasaMensual, plazo)) / (Math.pow(1 + tasaMensual, plazo) - 1);
-            } else {
-                cuota = monto / plazo;
-            }
-
-            const totalPagar = cuota * plazo;
-            const totalIntereses = totalPagar - monto;
-
-            textoCuota.textContent = '$ ' + Math.round(cuota).toLocaleString('es-CO') + ' COP';
-            textoIntereses.textContent = '$ ' + Math.round(totalIntereses).toLocaleString('es-CO') + ' COP';
-            textoTotal.textContent = '$ ' + Math.round(totalPagar).toLocaleString('es-CO') + ' COP';
-        }
-
-        inputMonto.addEventListener('input', calcularSimulacion);
-        selectPlazo.addEventListener('change', calcularSimulacion);
-        inputTasa.addEventListener('input', calcularSimulacion);
-
-        document.getElementById('formPrestamos').addEventListener('submit', function (e) {
-            e.preventDefault();
-            const solicitante = document.getElementById('nombreSolicitante').value.trim();
-            const monto = parseFloat(inputMonto.value) || 0;
-
-            if (!solicitante || monto <= 0) {
-                alert('Por favor ingrese el nombre del solicitante y un monto válido.');
-                return;
-            }
-
-            alert('¡Solicitud de préstamo por $ ' + monto.toLocaleString('es-CO') + ' COP registrada exitosamente para ' + solicitante + '!');
-            window.location.href = 'dashboard.html';
-        });
-    </script>
+    <script src="../controllers/prestamos.js"></script>
 </body>
 
 </html>
