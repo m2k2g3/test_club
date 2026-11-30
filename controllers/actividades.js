@@ -1,336 +1,386 @@
-// ==========================================
-// CONTROLADOR DE ACTIVIDADES
-// ==========================================
-
-const listaActividades = document.getElementById('listaActividades');
-const modalElemento = document.getElementById("modalActividad");
-const modalBootstrap = modalElemento ? new bootstrap.Modal(modalElemento) : null;
-const formActividad = document.getElementById("formActividad");
-const toastElemento = document.getElementById("toastActividad");
-const toastBootstrap = toastElemento ? new bootstrap.Toast(toastElemento) : null;
-
-let esAdmin = false;
-let actividades = [];
-let accionesConfi = false;
-
-// Evitar la advertencia de accesibilidad (aria-hidden) al cerrar el modal
-modalElemento?.addEventListener("hide.bs.modal", () => {
-    if (document.activeElement && modalElemento.contains(document.activeElement)) {
-        document.activeElement.blur();
-    }
-});
-
-function mostrarMensaje(texto, esError = false) {
-    const contenedor = document.getElementById("mensajeActividades");
-    if (contenedor && toastBootstrap) {
-        contenedor.textContent = texto;
-        toastElemento.className = `toast align-items-center text-bg-${esError ? 'danger' : 'success'} border-0`;
-        toastBootstrap.show();
-    }
-}
-
-async function solicitarApi(metodo, datos, query = "") {
-    const opciones = {
-        method: metodo,
-        headers: { 'Content-Type': 'application/json' },
-    };
-
-    if (datos) {
-        opciones.body = JSON.stringify(datos);
+class ApiActividades {
+    constructor(urlBase = "../api/api_actividades.php") {
+        this.urlBase = urlBase;
     }
 
-    const rta = await fetch("../api/api_actividades.php" + query, opciones);
+    async solicitar(metodo, datos = null, query = "") {
+        const opciones = {
+            method: metodo,
+            headers: { "Content-Type": "application/json" }
+        };
 
-    if (rta.status === 401) {
-        window.location.href = "login.html";
-        return;
-    }
+        if (datos) {
+            opciones.body = JSON.stringify(datos);
+        }
 
-    const textoRespuesta = await rta.text();
-    let resl;
-    try {
-        resl = JSON.parse(textoRespuesta);
-    } catch (e) {
-        console.error("Respuesta cruda del servidor:", textoRespuesta);
-        throw new Error("El servidor no devolvió un JSON válido. Revisa la consola.");
-    }
+        const rta = await fetch(this.urlBase + query, opciones);
 
-    if (!rta.ok || !resl.success) {
-        throw new Error(resl.mensaje || resl.message || "Error en la solicitud");
-    }
+        if (rta.status === 401) {
+            window.location.href = "login.html";
+            return null;
+        }
 
-    return resl;
-}
+        const textoRespuesta = await rta.text();
+        let resl;
 
-async function cargarActividades() {
-    try {
-        const resultado = await solicitarApi("GET");
-        if (!resultado) return;
+        try {
+            resl = JSON.parse(textoRespuesta);
+        } catch {
+            console.error("Respuesta cruda del servidor:", textoRespuesta);
+            throw new Error("El servidor no devolvió un JSON válido. Revisa la consola.");
+        }
 
-        esAdmin = resultado.rol === "admin";
-        configurarAcciones();
-        actividades = resultado.actividades || [];
-        mostrarActividades();
+        if (!rta.ok || !resl.success) {
+            throw new Error(resl.mensaje || resl.message || "Error en la solicitud");
+        }
 
-    } catch (error) {
-        console.error("Error al cargar las actividades:", error.message);
-        mostrarMensaje(error.message, true);
+        return resl;
     }
 }
 
-function crearCelda(texto) {
-    const celda = document.createElement("td");
-    celda.textContent = texto ?? "";
-    return celda;
-}
+class ControladorActividades {
+    constructor(api) {
+        this.api = api;
+        this.esAdmin = false;
+        this.actividades = [];
+        this.accionesConfiguradas = false;
+        this.actividadParticipantesId = null;
 
-function mostrarActividades() {
-    listaActividades.replaceChildren();
+        this.listaActividades = document.getElementById("listaActividades");
+        this.modalElemento = document.getElementById("modalActividad");
+        this.modalBootstrap = this.modalElemento ? new bootstrap.Modal(this.modalElemento) : null;
+        this.formActividad = document.getElementById("formActividad");
 
-    if (actividades.length === 0) {
-        const fila = document.createElement("tr");
+        this.toastElemento = document.getElementById("toastActividad");
+        this.toastBootstrap = this.toastElemento ? new bootstrap.Toast(this.toastElemento) : null;
+
+        this.modalParticipantesElemento = document.getElementById("modalParticipantes");
+        this.modalParticipantes = this.modalParticipantesElemento
+            ? new bootstrap.Modal(this.modalParticipantesElemento)
+            : null;
+
+        this.registrarEventos();
+    }
+
+    registrarEventos() {
+        this.modalElemento?.addEventListener("hide.bs.modal", () => {
+            if (document.activeElement && this.modalElemento.contains(document.activeElement)) {
+                document.activeElement.blur();
+            }
+        });
+
+        document.getElementById("nuevaActividad")?.addEventListener("click", () => this.abrirNuevo());
+        this.formActividad?.addEventListener("submit", (e) => this.guardarActividad(e));
+        document.getElementById("formParticipante")?.addEventListener("submit", (e) => this.agregarParticipante(e));
+    }
+
+    mostrarMensaje(texto, esError = false) {
+        const contenedor = document.getElementById("mensajeActividades");
+        if (contenedor && this.toastBootstrap && this.toastElemento) {
+            contenedor.textContent = texto;
+            this.toastElemento.className = `toast align-items-center text-bg-${esError ? "danger" : "success"} border-0`;
+            this.toastBootstrap.show();
+        }
+    }
+
+    crearCelda(texto) {
         const celda = document.createElement("td");
-        celda.colSpan = 5;
-        celda.className = "text-center py-4 text-muted";
-        celda.textContent = "No hay actividades disponibles.";
-        fila.append(celda);
-        listaActividades.append(fila);
-        return;
+        celda.textContent = texto ?? "";
+        return celda;
     }
 
-    actividades.forEach((actividad) => {
-        const fila = document.createElement("tr");
+    crearBoton({ texto = "", html = "", clases = "", titulo = "", deshabilitado = false, onClick = null }) {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = clases;
+        btn.disabled = deshabilitado;
 
-        const montoRecaudado = Number(actividad.totalRecaudado || 0).toLocaleString("es-CO", {
-            style: "currency",
-            currency: "COP"
-        });
-
-        fila.append(
-            crearCelda(actividad.nombreActividad),
-            crearCelda(actividad.fechaEvento),
-            crearCelda(actividad.municipio),
-            crearCelda(montoRecaudado)
-        );
-
-        const acciones = document.createElement("td");
-        acciones.className = "text-nowrap";
-
-        const btnReparto = document.createElement("button");
-        btnReparto.type = "button";
-        btnReparto.className = "btn btn-sm btn-outline-light me-2";
-        btnReparto.textContent = "Reparto";
-        btnReparto.addEventListener("click", () => abrirReparto(actividad));
-        acciones.append(btnReparto);
-
-        if (esAdmin) {
-            const btnEditar = document.createElement("button");
-            btnEditar.type = "button";
-            btnEditar.className = "btn btn-sm btn-outline-primary me-2";
-            btnEditar.innerHTML = '<i class="bi bi-pencil-square"></i>';
-            btnEditar.title = "Editar actividad";
-            btnEditar.addEventListener("click", () => abrirEditar(actividad));
-
-            const btnEliminar = document.createElement("button");
-            btnEliminar.type = "button";
-            btnEliminar.className = "btn btn-sm btn-outline-danger";
-            btnEliminar.innerHTML = '<i class="bi bi-trash"></i>';
-            btnEliminar.title = "Eliminar actividad";
-            btnEliminar.addEventListener("click", () => eliminarActividad(actividad));
-
-            acciones.append(btnEditar, btnEliminar);
-        }
-
-        fila.append(acciones);
-        listaActividades.append(fila);
-    });
-}
-
-function configurarAcciones() {
-    if (accionesConfi) return;
-
-    const btnNueva = document.getElementById("nuevaActividad");
-    const encabezadoAcciones = document.getElementById("encabezadoAcciones");
-
-    encabezadoAcciones?.classList.remove("d-none");
-    if (esAdmin) {
-        btnNueva?.classList.remove("d-none");
-    }
-    accionesConfi = true;
-}
-
-// 1. Abrir modal para crear nueva actividad
-document.getElementById("nuevaActividad")?.addEventListener("click", () => {
-    formActividad.reset();
-    document.getElementById("idActividad").value = "";
-    document.getElementById("tituloModalActividad").textContent = "Nueva actividad";
-    document.getElementById("campoTotalRecaudado").classList.add("d-none");
-    modalBootstrap?.show();
-});
-
-// 2. Abrir modal en modo edición
-function abrirEditar(actividad) {
-    formActividad.reset();
-    document.getElementById("idActividad").value = actividad.idActividad;
-    document.getElementById("nombreActividad").value = actividad.nombreActividad;
-    document.getElementById("fechaEvento").value = actividad.fechaEvento;
-    document.getElementById("municipio").value = actividad.municipio;
-
-    const campoRecaudado = document.getElementById("campoTotalRecaudado");
-    campoRecaudado.classList.remove("d-none");
-    document.getElementById("totalRecaudado").value = actividad.totalRecaudado || 0;
-
-    document.getElementById("tituloModalActividad").textContent = "Editar actividad";
-    modalBootstrap?.show();
-}
-
-// 3. Eliminar actividad con confirmación
-async function eliminarActividad(actividad) {
-    const confirmar = confirm(`¿Estás seguro de eliminar la actividad "${actividad.nombreActividad}"?`);
-    if (!confirmar) return;
-
-    try {
-        const respuesta = await solicitarApi("DELETE", { idActividad: actividad.idActividad });
-        mostrarMensaje(respuesta.mensaje || "Actividad eliminada con éxito.");
-        await cargarActividades();
-    } catch (error) {
-        mostrarMensaje(error.message, true);
-    }
-}
-
-// 4. Guardar actividad (Crear o Editar)
-formActividad?.addEventListener("submit", async (e) => {
-    e.preventDefault();
-
-    const id = document.getElementById("idActividad").value;
-    const datos = {
-        nombreActividad: document.getElementById("nombreActividad").value.trim(),
-        fechaEvento: document.getElementById("fechaEvento").value,
-        municipio: document.getElementById("municipio").value.trim()
-    };
-
-    const metodo = id ? "PUT" : "POST";
-    if (id) {
-        datos.idActividad = parseInt(id, 10);
-        datos.totalRecaudado = parseFloat(document.getElementById("totalRecaudado").value) || 0;
-    }
-
-    try {
-        const respuesta = await solicitarApi(metodo, datos);
-        mostrarMensaje(respuesta.mensaje || respuesta.message || "Guardado exitosamente.");
-        if (document.activeElement instanceof HTMLElement) {
-            document.activeElement.blur();
-        }
-        modalBootstrap?.hide();
-        await cargarActividades();
-    } catch (error) {
-        mostrarMensaje(error.message, true);
-    }
-});
-
-const modalRepartoElemento = document.getElementById("modalReparto");
-const modalReparto = modalRepartoElemento ? new bootstrap.Modal(modalRepartoElemento) : null;
-let actividadRepartoId = null;
-
-function dinero(valor) {
-    return Number(valor || 0).toLocaleString("es-CO", { style: "currency", currency: "COP" });
-}
-
-function pintarReparto(reparto) {
-    const resumen = document.getElementById("resumenReparto");
-    const lista = document.getElementById("listaParticipantes");
-    const columnaQuitar = document.getElementById("columnaQuitar");
-    document.getElementById("tituloModalReparto").textContent = reparto.nombreActividad;
-    document.getElementById("formParticipante")?.classList.toggle("d-none", !esAdmin);
-    columnaQuitar?.classList.toggle("d-none", !esAdmin);
-
-    const aviso = reparto.recaudoPendiente
-        ? " El total recaudado sigue en 0 porque el recaudo se registra al finalizar la actividad."
-        : "";
-    resumen.textContent =
-        `Total ${dinero(reparto.totalRecaudado)}. Fondo del club ${dinero(reparto.fondoClub)}. ` +
-        `A repartir ${dinero(reparto.fondoAsociados)} entre ${reparto.participantes} participante(s): ` +
-        `${dinero(reparto.gananciaPorAsociado)} cada uno.${aviso}`;
-
-    lista.replaceChildren();
-    if (!reparto.asociados || reparto.asociados.length === 0) {
-        const fila = document.createElement("tr");
-        const celda = document.createElement("td");
-        celda.colSpan = esAdmin ? 4 : 3;
-        celda.className = "text-center";
-        celda.textContent = "Nadie se ha inscrito en esta actividad.";
-        fila.append(celda);
-        lista.append(fila);
-        return;
-    }
-
-    reparto.asociados.forEach((persona) => {
-        const fila = document.createElement("tr");
-        fila.append(
-            crearCelda(persona.documento),
-            crearCelda(persona.nombres),
-            crearCelda(persona.apellidos)
-        );
-        if (esAdmin) {
-            const celda = document.createElement("td");
-            const boton = document.createElement("button");
-            boton.type = "button";
-            boton.className = "btn btn-sm btn-outline-danger";
-            boton.textContent = "Quitar";
-            boton.addEventListener("click", () => quitarParticipante(persona.idParticipacion));
-            celda.append(boton);
-            fila.append(celda);
-        }
-        lista.append(fila);
-    });
-}
-
-async function abrirReparto(actividad) {
-    actividadRepartoId = actividad.idActividad;
-    try {
-        const respuesta = await solicitarApi("GET", null, `?accion=reparto&idActividad=${actividad.idActividad}`);
-        if (!respuesta) return;
-        pintarReparto(respuesta.reparto);
-        modalReparto?.show();
-    } catch (error) {
-        mostrarMensaje(error.message, true);
-    }
-}
-
-document.getElementById("formParticipante")?.addEventListener("submit", async (e) => {
-    e.preventDefault();
-    const documento = document.getElementById("documentoParticipante").value.trim();
-    try {
-        const respuesta = await solicitarApi("POST", {
-            accion: "participar",
-            idActividad: actividadRepartoId,
-            documento
-        });
-        document.getElementById("documentoParticipante").value = "";
-        pintarReparto(respuesta.reparto);
-        mostrarMensaje(respuesta.mensaje || "Asociado inscrito.");
-    } catch (error) {
-        mostrarMensaje(error.message, true);
-    }
-});
-
-async function quitarParticipante(idParticipacion) {
-    try {
-        const respuesta = await solicitarApi("DELETE", {
-            accion: "quitar",
-            idParticipacion,
-            idActividad: actividadRepartoId
-        });
-        if (respuesta.reparto) {
-            pintarReparto(respuesta.reparto);
+        if (html) {
+            btn.innerHTML = html;
         } else {
-            await abrirReparto({ idActividad: actividadRepartoId });
+            btn.textContent = texto;
         }
-        mostrarMensaje(respuesta.mensaje || "Participación eliminada.");
-    } catch (error) {
-        mostrarMensaje(error.message, true);
+
+        if (titulo) {
+            btn.title = titulo;
+        }
+
+        if (onClick && !deshabilitado) {
+            btn.addEventListener("click", onClick);
+        }
+
+        return btn;
+    }
+
+    async cargarActividades() {
+        try {
+            const resultado = await this.api.solicitar("GET");
+            if (!resultado) return;
+
+            this.esAdmin = resultado.rol === "admin";
+            this.configurarAcciones();
+            this.actividades = resultado.actividades || [];
+            this.mostrarActividades();
+        } catch (error) {
+            console.error("Error al cargar las actividades:", error.message);
+            this.mostrarMensaje(error.message, true);
+        }
+    }
+
+    configurarAcciones() {
+        if (this.accionesConfiguradas) return;
+
+        document.getElementById("encabezadoAcciones")?.classList.remove("d-none");
+        if (this.esAdmin) {
+            document.getElementById("nuevaActividad")?.classList.remove("d-none");
+        }
+        this.accionesConfiguradas = true;
+    }
+
+    crearBotonesFila(actividad) {
+        if (this.esAdmin) {
+            return [
+                this.crearBoton({
+                    texto: "Ver integrantes",
+                    clases: "btn btn-sm btn-outline-light me-2",
+                    onClick: () => this.abrirParticipantes(actividad)
+                }),
+                this.crearBoton({
+                    html: '<i class="bi bi-pencil-square"></i>',
+                    clases: "btn btn-sm btn-outline-primary me-2",
+                    titulo: "Editar actividad",
+                    onClick: () => this.abrirEditar(actividad)
+                }),
+                this.crearBoton({
+                    html: '<i class="bi bi-trash"></i>',
+                    clases: "btn btn-sm btn-outline-danger",
+                    titulo: "Eliminar actividad",
+                    onClick: () => this.eliminarActividad(actividad)
+                })
+            ];
+        }
+
+        const yaInscrito = Number(actividad.usuarioInscrito) === 1;
+        return [
+            this.crearBoton({
+                texto: yaInscrito ? "Ya estás dentro" : "Unirme",
+                clases: "btn btn-sm btn-outline-light",
+                deshabilitado: yaInscrito,
+                onClick: (e) => this.unirseActividad(actividad, e.currentTarget)
+            })
+        ];
+    }
+
+    mostrarActividades() {
+        this.listaActividades.replaceChildren();
+
+        if (this.actividades.length === 0) {
+            const fila = document.createElement("tr");
+            const celda = document.createElement("td");
+            celda.colSpan = 5;
+            celda.className = "text-center py-4 text-muted";
+            celda.textContent = "No hay actividades disponibles.";
+            fila.append(celda);
+            this.listaActividades.append(fila);
+            return;
+        }
+
+        this.actividades.forEach((actividad) => {
+            const fila = document.createElement("tr");
+            const montoRecaudado = Number(actividad.totalRecaudado || 0).toLocaleString("es-CO", {
+                style: "currency",
+                currency: "COP"
+            });
+
+            fila.append(
+                this.crearCelda(actividad.nombreActividad),
+                this.crearCelda(actividad.fechaEvento),
+                this.crearCelda(actividad.municipio),
+                this.crearCelda(montoRecaudado)
+            );
+
+            const acciones = document.createElement("td");
+            acciones.className = "text-nowrap";
+            acciones.append(...this.crearBotonesFila(actividad));
+
+            fila.append(acciones);
+            this.listaActividades.append(fila);
+        });
+    }
+
+    abrirNuevo() {
+        this.formActividad.reset();
+        document.getElementById("idActividad").value = "";
+        document.getElementById("tituloModalActividad").textContent = "Nueva actividad";
+        document.getElementById("campoTotalRecaudado").classList.add("d-none");
+        this.modalBootstrap?.show();
+    }
+
+    abrirEditar(actividad) {
+        this.formActividad.reset();
+        document.getElementById("idActividad").value = actividad.idActividad;
+        document.getElementById("nombreActividad").value = actividad.nombreActividad;
+        document.getElementById("fechaEvento").value = actividad.fechaEvento;
+        document.getElementById("municipio").value = actividad.municipio;
+
+        document.getElementById("campoTotalRecaudado").classList.remove("d-none");
+        document.getElementById("totalRecaudado").value = actividad.totalRecaudado || 0;
+        document.getElementById("tituloModalActividad").textContent = "Editar actividad";
+
+        this.modalBootstrap?.show();
+    }
+
+    async eliminarActividad(actividad) {
+        const confirmar = confirm(`¿Estás seguro de eliminar la actividad "${actividad.nombreActividad}"?`);
+        if (!confirmar) return;
+
+        try {
+            const respuesta = await this.api.solicitar("DELETE", { idActividad: actividad.idActividad });
+            this.mostrarMensaje(respuesta.mensaje || "Actividad eliminada con éxito.");
+            await this.cargarActividades();
+        } catch (error) {
+            this.mostrarMensaje(error.message, true);
+        }
+    }
+
+    async guardarActividad(e) {
+        e.preventDefault();
+
+        const id = document.getElementById("idActividad").value;
+        const datos = {
+            nombreActividad: document.getElementById("nombreActividad").value.trim(),
+            fechaEvento: document.getElementById("fechaEvento").value,
+            municipio: document.getElementById("municipio").value.trim()
+        };
+
+        const metodo = id ? "PUT" : "POST";
+        if (id) {
+            datos.idActividad = parseInt(id, 10);
+            datos.totalRecaudado = parseFloat(document.getElementById("totalRecaudado").value) || 0;
+        }
+
+        try {
+            const respuesta = await this.api.solicitar(metodo, datos);
+            this.mostrarMensaje(respuesta.mensaje || respuesta.message || "Guardado exitosamente.");
+            if (document.activeElement instanceof HTMLElement) {
+                document.activeElement.blur();
+            }
+            this.modalBootstrap?.hide();
+            await this.cargarActividades();
+        } catch (error) {
+            this.mostrarMensaje(error.message, true);
+        }
+    }
+
+    pintarParticipantes(participantes) {
+        const lista = document.getElementById("listaParticipantes");
+        const columnaQuitar = document.getElementById("columnaQuitar");
+
+        document.getElementById("formParticipante")?.classList.toggle("d-none", !this.esAdmin);
+        columnaQuitar?.classList.toggle("d-none", !this.esAdmin);
+        lista.replaceChildren();
+
+        if (!participantes || participantes.length === 0) {
+            const fila = document.createElement("tr");
+            const celda = document.createElement("td");
+            celda.colSpan = this.esAdmin ? 4 : 3;
+            celda.className = "text-center";
+            celda.textContent = "Nadie se ha inscrito en esta actividad.";
+            fila.append(celda);
+            lista.append(fila);
+            return;
+        }
+
+        participantes.forEach((persona) => {
+            const fila = document.createElement("tr");
+            fila.append(
+                this.crearCelda(persona.documento),
+                this.crearCelda(persona.nombres),
+                this.crearCelda(persona.apellidos)
+            );
+
+            if (this.esAdmin) {
+                const celda = document.createElement("td");
+                const boton = this.crearBoton({
+                    texto: "Quitar",
+                    clases: "btn btn-sm btn-outline-danger",
+                    onClick: () => this.quitarParticipante(persona.idParticipacion)
+                });
+                celda.append(boton);
+                fila.append(celda);
+            }
+
+            lista.append(fila);
+        });
+    }
+
+    async abrirParticipantes(actividad) {
+        this.actividadParticipantesId = actividad.idActividad;
+        document.getElementById("tituloModalParticipantes").textContent = actividad.nombreActividad;
+
+        try {
+            const respuesta = await this.api.solicitar(
+                "GET",
+                null,
+                `?accion=participantes&idActividad=${actividad.idActividad}`
+            );
+            if (!respuesta) return;
+
+            this.pintarParticipantes(respuesta.participantes);
+            this.modalParticipantes?.show();
+        } catch (error) {
+            this.mostrarMensaje(error.message, true);
+        }
+    }
+
+    async unirseActividad(actividad, boton) {
+        boton.disabled = true;
+        try {
+            const respuesta = await this.api.solicitar("POST", {
+                accion: "participar",
+                idActividad: actividad.idActividad
+            });
+            this.mostrarMensaje(respuesta.mensaje || "Te uniste a la actividad.");
+            await this.cargarActividades();
+        } catch (error) {
+            boton.disabled = false;
+            this.mostrarMensaje(error.message, true);
+        }
+    }
+
+    async agregarParticipante(e) {
+        e.preventDefault();
+        const inputDoc = document.getElementById("documentoParticipante");
+        const documento = inputDoc.value.trim();
+
+        try {
+            const respuesta = await this.api.solicitar("POST", {
+                accion: "participar",
+                idActividad: this.actividadParticipantesId,
+                documento
+            });
+            inputDoc.value = "";
+            this.pintarParticipantes(respuesta.participantes);
+            this.mostrarMensaje(respuesta.mensaje || "Asociado inscrito.");
+        } catch (error) {
+            this.mostrarMensaje(error.message, true);
+        }
+    }
+
+    async quitarParticipante(idParticipacion) {
+        try {
+            const respuesta = await this.api.solicitar("DELETE", {
+                accion: "quitar",
+                idParticipacion,
+                idActividad: this.actividadParticipantesId
+            });
+            this.pintarParticipantes(respuesta.participantes);
+            this.mostrarMensaje(respuesta.mensaje || "Participación eliminada.");
+        } catch (error) {
+            this.mostrarMensaje(error.message, true);
+        }
     }
 }
 
-// Carga inicial
-cargarActividades();
+const appActividades = new ControladorActividades(new ApiActividades());
+appActividades.cargarActividades();

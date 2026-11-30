@@ -41,7 +41,7 @@ function validarActividades(array $datos): array
     ];
 }
 
-function validarID($id): int
+function validarID(int $id): int
 {
     $idActividad = filter_var($id, FILTER_VALIDATE_INT, ["options" => ["min_range" => 1]]);
     if ($idActividad === false) {
@@ -49,6 +49,20 @@ function validarID($id): int
         throw new Exception("ID no válido");
     }
     return $idActividad;
+}
+
+function idAsociadoAutenticado(): int
+{
+    $idAsociado = filter_var(
+        $_SESSION["idAsociado"] ?? null,
+        FILTER_VALIDATE_INT,
+        ["options" => ["min_range" => 1]]
+    );
+    if ($idAsociado === false) {
+        http_response_code(403);
+        throw new Exception("No se pudo identificar al asociado autenticado");
+    }
+    return $idAsociado;
 }
 
 try {
@@ -64,7 +78,7 @@ try {
         throw new Exception("Método HTTP no permitido");
     }
 
-    if ($metodo !== "GET" && $_SESSION["rol"] !== "admin") {
+    if ($metodo !== "GET" && $_SESSION["rol"] !== "admin" && $metodo !== "POST") {
         http_response_code(403);
         throw new Exception("No tienes permisos para realizar esta acción");
     }
@@ -74,21 +88,33 @@ try {
 
     switch ($metodo) {
         case "GET":
-            if (($_GET["accion"] ?? "") === "reparto") {
+            $accion = $_GET["accion"] ?? "";
+            if ($accion === "reparto" || $accion === "participantes") {
+                if ($_SESSION["rol"] !== "admin") {
+                    http_response_code(403);
+                    throw new Exception("No tienes permisos para consultar los integrantes");
+                }
                 $idActividad = validarID($_GET["idActividad"] ?? null);
-                $resultado = [
-                    "success" => true,
-                    "rol"     => $_SESSION["rol"],
-                    "reparto" => $actividad->reparto($idActividad)
-                ];
+                $resultado = ["success" => true, "rol" => $_SESSION["rol"]];
+                if ($accion === "reparto") {
+                    $resultado["reparto"] = $actividad->reparto($idActividad);
+                } else {
+                    $resultado["participantes"] = $actividad->obtenerParticipantes($idActividad);
+                }
                 http_response_code(200);
                 break;
             }
 
+            if ($_SESSION["rol"] !== "admin" && $_SESSION["rol"] !== "asociado") {
+                http_response_code(403);
+                throw new Exception("No tienes permisos para consultar las actividades");
+            }
             $resultado = [
                 "success"     => true,
                 "rol"         => $_SESSION["rol"],
-                "actividades" => $actividad->obtenerActividades()
+                "actividades" => $actividad->obtenerActividades(
+                    $_SESSION["rol"] === "asociado" ? idAsociadoAutenticado() : null
+                )
             ];
             http_response_code(200);
             break;
@@ -97,21 +123,42 @@ try {
             $entrada = leerDatos();
             if (($entrada["accion"] ?? "") === "participar") {
                 $idActividad = validarID($entrada["idActividad"] ?? null);
-                $documento = trim((string)($entrada["documento"] ?? ""));
-                if (!preg_match('/^\d{5,15}$/', $documento)) {
-                    http_response_code(400);
-                    throw new Exception("Ingrese una cédula válida");
+                if ($_SESSION["rol"] === "admin") {
+                    $documento = trim((string)($entrada["documento"] ?? ""));
+                    if (!preg_match('/^\d{5,15}$/', $documento)) {
+                        http_response_code(400);
+                        throw new Exception("Ingrese una cédula válida");
+                    }
+                    $participante = $actividad->participar($idActividad, $documento);
+                } elseif ($_SESSION["rol"] === "asociado") {
+                    $participante = $actividad->participarComoAsociado(
+                        $idActividad,
+                        idAsociadoAutenticado()
+                    );
+                } else {
+                    http_response_code(403);
+                    throw new Exception("No tienes permisos para unirte a la actividad");
                 }
-                $participante = $actividad->participar($idActividad, $documento);
                 $resultado = [
                     "success"      => true,
-                    "mensaje"      => "Asociado inscrito en la actividad.",
-                    "message"      => "Asociado inscrito en la actividad.",
-                    "participante" => $participante,
-                    "reparto"      => $actividad->reparto($idActividad)
+                    "mensaje"      => $_SESSION["rol"] === "admin"
+                        ? "Asociado inscrito en la actividad."
+                        : "Te uniste a la actividad.",
+                    "message"      => $_SESSION["rol"] === "admin"
+                        ? "Asociado inscrito en la actividad."
+                        : "Te uniste a la actividad.",
+                    "participante" => $participante
                 ];
+                if ($_SESSION["rol"] === "admin") {
+                    $resultado["participantes"] = $actividad->obtenerParticipantes($idActividad);
+                }
                 http_response_code(201);
                 break;
+            }
+
+            if ($_SESSION["rol"] !== "admin") {
+                http_response_code(403);
+                throw new Exception("No tienes permisos para realizar esta acción");
             }
 
             $datos = validarActividades($entrada);
@@ -156,7 +203,9 @@ try {
                     "message" => "El asociado ya no participa en la actividad."
                 ];
                 if (!empty($datos["idActividad"])) {
-                    $resultado["reparto"] = $actividad->reparto(validarID($datos["idActividad"]));
+                    $resultado["participantes"] = $actividad->obtenerParticipantes(
+                        validarID($datos["idActividad"])
+                    );
                 }
                 break;
             }

@@ -12,11 +12,24 @@ class Actividad
         $this->conexion = $conexionDB->conectar();
     }
 
-    public function obtenerActividades(): array
+    public function obtenerActividades(?int $idAsociado = null): array
     {
-        $sql = "SELECT * FROM actividades ORDER BY fechaEvento ASC";
+        $sql = "SELECT act.*";
+        $parametros = [];
+
+        if ($idAsociado !== null) {
+            $sql .= ", CASE WHEN aa.idParticipacion IS NULL THEN 0 ELSE 1 END AS usuarioInscrito
+                     FROM actividades act
+                     LEFT JOIN actividades_asociado aa
+                       ON aa.idActividad = act.idActividad AND aa.idAsociado = :idAsociado";
+            $parametros[":idAsociado"] = $idAsociado;
+        } else {
+            $sql .= " FROM actividades act";
+        }
+
+        $sql .= " ORDER BY act.fechaEvento ASC";
         $consulta = $this->conexion->prepare($sql);
-        $consulta->execute();
+        $consulta->execute($parametros);
         return $consulta->fetchAll();
     }
 
@@ -78,6 +91,36 @@ class Actividad
             "nombres"         => $asociado["nombres"],
             "apellidos"       => $asociado["apellidos"]
         ];
+    }
+
+    public function participarComoAsociado(int $idActividad, int $idAsociado): array
+    {
+        $consulta = $this->conexion->prepare(
+            "SELECT documento FROM asociados WHERE idAsociado = :idAsociado LIMIT 1"
+        );
+        $consulta->execute([":idAsociado" => $idAsociado]);
+        $documento = $consulta->fetchColumn();
+        if (!$documento) {
+            throw new Exception("No se encontró el asociado autenticado");
+        }
+
+        return $this->participar($idActividad, (string)$documento);
+    }
+
+    public function obtenerParticipantes(int $idActividad): array
+    {
+        if (!$this->obtenerPorId($idActividad)) {
+            throw new Exception("No se encontró la actividad");
+        }
+
+        $sql = "SELECT aa.idParticipacion, a.documento, a.nombres, a.apellidos
+                FROM actividades_asociado aa
+                INNER JOIN asociados a ON aa.idAsociado = a.idAsociado
+                WHERE aa.idActividad = :idActividad
+                ORDER BY a.apellidos, a.nombres";
+        $consulta = $this->conexion->prepare($sql);
+        $consulta->execute([":idActividad" => $idActividad]);
+        return $consulta->fetchAll();
     }
 
     public function quitarParticipacion(int $idParticipacion): bool

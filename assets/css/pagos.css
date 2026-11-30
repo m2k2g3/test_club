@@ -1,0 +1,230 @@
+/* ============================================================
+   Registros.css - Estilos para el formulario de Registro de Pago
+   Mismo lenguaje visual del Dashboard (morado + glassmorphism)
+   ============================================================ */
+
+body {
+    padding: 20px;
+}
+
+/* ---------- Barra de navegación superior ---------- */
+.top-navbar {
+    background: rgba(128, 0, 128, 0.35);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+    border: 2px solid rgba(255, 255, 255, 0.25);
+    border-radius: 25px;
+    color: #ffffff;
+    padding: 15px 30px;
+    margin-bottom: 25px;
+    box-shadow: 0 4px 20px rgba(0, 0, 0, 0.4);
+}
+
+.brand-title {
+    font-size: 1.5rem;
+    font-weight: 700;
+    margin: 0;
+    color: #fff;
+}
+
+.brand-title i {
+    color: #e879f9;
+}
+
+.btn-nav-back {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 18px;
+    border-radius: 50px;
+    border: 2px solid rgba(255, 255, 255, 0.3);
+    background: rgba(255, 255, 255, 0.1);
+    color: #fff;
+    text-decoration: none;
+    font-weight: 500;
+    transition: 0.3s;
+}
+
+.btn-nav-back:hover {
+    background: rgba(255, 255, 255, 0.25);
+    border-color: rgba(255, 255, 255, 0.5);
+    color: #fff;
+    transform: translateY(-2px);
+}
+
+/* ---------- Tarjeta del formulario ---------- */
+.form-card {
+    background: rgba(128, 0, 128, 0.3);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+    border: 2px solid rgba(255, 255, 255, 0.25);
+    border-top: 4px solid #e879f9;
+    border-radius: 25px;
+    color: #fff;
+    box-shadow: 0 4px 20px rgba(0, 0, 0, 0.4);
+    padding: 30px 35px;
+}
+
+/* ---------- Encabezado del formulario ---------- */
+.form-header {
+    border-bottom: 1px solid rgba(255, 255, 255, 0.2);
+    padding-bottom: 20px;
+    margin-bottom: 25px;
+}
+
+.form-header h2 {
+    margin: 0;
+    font-weight: 700;
+    color: #fff;
+}
+
+.form-header p {
+    margin: 4px 0 0;
+    color: #f5d0fe;
+    font-size: 0.95rem;
+}
+
+.header-icon-box {
+    width: 60px;
+    height: 60px;
+    border-radius: 18px;
+    background: rgba(232, 121, 249, 0.25);
+    border: 2px solid rgba(232, 121, 249, 0.5);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.8rem;
+    color: #e879f9;
+    flex-shrink: 0;
+}
+
+/* ---------- Campos del formulario ---------- */
+.form-label {
+    font-weight: 600;
+    color: #f5d0fe;
+    margin-bottom: 6px;
+}
+
+.text-purple {
+    color: #e879f9;
+}
+
+.form-control,
+.form-select {
+    background: rgba(255, 255, 255, 0.08);
+    border: 2px solid rgba(255, 255, 255, 0.2);
+    border-radius: 12px;
+    color: #fff;
+    padding: 10px 14px;
+    transition: 0.3s;
+}
+
+.form-control::placeholder {
+    color: rgba(255, 255, 255, 0.45);
+}
+
+.form-control:focus,
+.form-select:focus {
+    background: rgba(255, 255, 255, 0.14);
+    border-color: #e879f9;
+    box-shadow: 0 0 0 4px rgba(232, 121, 249, 0.25);
+    color: #fff;
+}
+
+/* Opciones del select (el desplegable usa fondo del sistema) */
+.form-select option {
+    background: #3b0a3b;
+    color: #fff;
+}
+
+/* Grupo de input con símbolo $ */
+.input-group-text {
+    background: rgba(232, 121, 249, 0.25);
+    border: 2px solid rgba(255, 255, 255, 0.2);
+    border-right: none;
+    border-radius: 12px 0 0 12px;
+    color: #e879f9;
+    font-weight: 700;
+}
+
+.input-group .form-control {
+    border-left: none;
+    border-radius: 0 12px 12px 0;
+}
+
+/* Ícono de calendario visible sobre fondo oscuro */
+input[type="date"]::-webkit-calendar-picker-indicator {
+    filter: invert(1);
+    cursor: pointer;
+}
+
+/* ---------- Botones de acción ---------- */
+.form-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 12px;
+    margin-top: 30px;
+    padding-top: 20px;
+    border-top: 1px solid rgba(255, 255, 255, 0.2);
+    flex-wrap: wrap;
+}
+
+.btn-club-light,
+.btn-club-primary {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    border-radius: 50px;
+    padding: 10px 24px;
+    font-weight: 600;
+    transition: 0.3s;
+}
+
+.btn-club-light {
+    background: rgba(255, 255, 255, 0.1);
+    border: 2px solid rgba(255, 255, 255, 0.3);
+    color: #fff;
+}
+
+.btn-club-light:hover {
+    background: rgba(255, 255, 255, 0.25);
+    border-color: rgba(255, 255, 255, 0.5);
+    color: #fff;
+    transform: translateY(-2px);
+}
+
+.btn-club-primary {
+    background: linear-gradient(135deg, #a21caf, #e879f9);
+    border: 2px solid rgba(255, 255, 255, 0.3);
+    color: #fff;
+    box-shadow: 0 4px 15px rgba(232, 121, 249, 0.35);
+}
+
+.btn-club-primary:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 8px 22px rgba(232, 121, 249, 0.5);
+    color: #fff;
+}
+
+.btn-club-primary:disabled {
+    opacity: 0.6;
+    transform: none;
+    cursor: not-allowed;
+}
+
+/* ---------- Responsive ---------- */
+@media (max-width: 576px) {
+    .form-card {
+        padding: 20px;
+    }
+
+    .form-actions {
+        flex-direction: column;
+    }
+
+    .btn-club-light,
+    .btn-club-primary {
+        justify-content: center;
+        width: 100%;
+    }
+}
