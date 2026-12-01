@@ -109,6 +109,28 @@ function crearBoton(clase, icono, etiqueta, accion) {
     return boton;
 }
 
+// funciones para censurar datos sensibles
+function censurarDocumento(doc) {
+    if (!doc) return "";
+    const str = String(doc);
+    if (str.length <= 4) return "*".repeat(str.length);
+    return "*".repeat(str.length - 3) + str.slice(-3); // Ej: *******789
+}
+
+function censurarTelefono(tel) {
+    if (!tel) return "";
+    const str = String(tel).replace(/\s+/g, "");
+    if (str.length <= 4) return "*".repeat(str.length);
+    return str.slice(0, 3) + "*".repeat(str.length - 5) + str.slice(-2); // Ej: 310*****45
+}
+
+function censurarCorreo(correo) {
+    if (!correo || !correo.includes("@")) return correo || "";
+    const [usuario, dominio] = correo.split("@");
+    const visible = usuario.slice(0, 2);
+    return `${visible}${"*".repeat(Math.max(usuario.length - 2, 2))}@${dominio}`; // Ej: ju***@correo.com
+}
+
 function mostrarAsociados() {
     listaAsociados.replaceChildren();
 
@@ -127,17 +149,15 @@ function mostrarAsociados() {
         const fila = document.createElement("tr");
 
         fila.append(
-            crearCelda(asociado.idAsociado),
-            crearCelda(asociado.documento),
+            crearCelda(censurarDocumento(asociado.documento)),
             crearCelda(asociado.nombres),
             crearCelda(asociado.apellidos),
             crearCelda(asociado.fechaNacimiento),
             crearCelda(asociado.genero),
             crearCelda(asociado.direccionResidencia),
             crearCelda(asociado.ciudad),
-            crearCelda(asociado.telefono),
-            crearCelda(asociado.email),
-            crearCelda(asociado.rol)
+            crearCelda(censurarTelefono(asociado.telefono)),
+            crearCelda(censurarCorreo(asociado.email))
         );
 
         const acciones = document.createElement("td");
@@ -209,6 +229,8 @@ formAsociado?.addEventListener("submit", async (e) => {
         mostrarMensaje(error.message, true);
     }
 });
+
+
 
 // Carga inicial
 cargarAsociados();

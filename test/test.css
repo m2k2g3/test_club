@@ -12,7 +12,7 @@ body {
   min-height: 100vh;
   overflow-y: auto;
   padding: 20px;
-  background: url('../imagenes/1pixstudio-ai-generated-8008017_1920.jpg') no-repeat center center/cover;
+  background: url('../assets/imagenes/fondo.jpg') no-repeat center center/cover;
   color: #fff;
 }
 
