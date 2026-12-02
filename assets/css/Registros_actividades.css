@@ -2,22 +2,7 @@
    CLUB Acerías - ESTILOS PARA REGISTROS / ACTIVIDADES
    =================================================== */
 
-* {
-    margin: 0;
-    padding: 0;
-    box-sizing: border-box;
-    font-family: 'Courier New', Courier, monospace;
-}
-
 body {
-    background-image: url('../imagenes/fondo.jpg');
-    background-size: cover;
-    background-position: center center;
-    background-repeat: no-repeat;
-    background-attachment: fixed;
-    min-height: 100vh;
-    overflow-y: auto;
-    color: #ffffff;
     padding: 20px;
     padding-bottom: 40px;
 }
@@ -279,6 +264,111 @@ body {
     transform: translateY(-2px);
 }
 
+/* Diálogo de abonos */
+.dialog-abono {
+    position: fixed;
+    inset: 50% auto auto 50%;
+    transform: translate(-50%, -50%);
+    width: min(760px, calc(100vw - 32px));
+    max-height: calc(100vh - 32px);
+    margin: 0;
+    padding: 0;
+    overflow: auto;
+    border: 2px solid rgba(255, 255, 255, 0.3);
+    border-radius: 25px;
+    background: rgba(65, 5, 85, 0.96);
+    color: #ffffff;
+    box-shadow: 0 10px 35px rgba(0, 0, 0, 0.55);
+}
+
+.dialog-abono::backdrop {
+    background: rgba(0, 0, 0, 0.55);
+    backdrop-filter: blur(4px);
+}
+
+.dialog-abono-contenido {
+    padding: 22px 24px;
+}
+
+.dialog-abono-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 16px;
+    margin-bottom: 20px;
+    padding-bottom: 14px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.2);
+    cursor: grab;
+    user-select: none;
+    touch-action: none;
+}
+
+.dialog-abono-header:active {
+    cursor: grabbing;
+}
+
+.dialog-abono-header button {
+    touch-action: manipulation;
+}
+
+.dialog-abono .form-label {
+    color: #ffffff;
+    font-weight: bold;
+}
+
+.dialog-abono .campo-oscuro {
+    border: 2px solid rgba(255, 255, 255, 0.3);
+    border-radius: 12px;
+    background: rgba(0, 0, 0, 0.25);
+    color: #ffffff;
+}
+
+.dialog-abono .campo-oscuro:focus {
+    border-color: #ffffff;
+    background: rgba(0, 0, 0, 0.35);
+    color: #ffffff;
+    box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.15);
+}
+
+.dialog-abono select.campo-oscuro option {
+    background: #410555;
+    color: #ffffff;
+}
+
+.resumen-abono {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    padding: 14px 16px;
+    border: 1px solid rgba(255, 255, 255, 0.25);
+    border-radius: 16px;
+    background: rgba(0, 0, 0, 0.2);
+    color: #ffffff;
+}
+
+.dialog-abono.is-minimized {
+    inset: auto;
+    right: auto;
+    bottom: auto;
+    transform: none;
+    width: auto;
+    min-width: 240px;
+    max-width: calc(100vw - 40px);
+    max-height: none;
+    overflow: hidden;
+}
+
+.dialog-abono.is-minimized .dialog-abono-contenido > :not(#dragHandleAbono) {
+    display: none;
+}
+
+.dialog-abono.is-minimized .dialog-abono-header {
+    margin-bottom: 0;
+    padding-bottom: 0;
+    border-bottom: 0;
+}
+
 @media (max-width: 768px) {
     body {
         padding: 14px;
@@ -294,6 +384,10 @@ body {
 
     .tarjeta-tabla {
         padding: 10px;
+    }
+
+    .dialog-abono-contenido {
+        padding: 18px;
     }
 }
 

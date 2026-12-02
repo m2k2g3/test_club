@@ -10,7 +10,7 @@ if (fechaPago) {
 
 const montoBaseInput = document.getElementById("montoBase");
 const totalNetoTexto = document.getElementById("totalNeto");
-const selectPrestamo = document.getElementById("codigoPrestamo");
+const selectPagoPrestamo = document.getElementById("codigoPrestamo");
 
 function totalNeto() {
     return Math.max(0, parseFloat(montoBaseInput?.value) || 0);
@@ -24,7 +24,7 @@ function calcularTotal() {
 
 montoBaseInput?.addEventListener("input", calcularTotal);
 
-async function leerJson(respuesta) {
+async function leerJsonPago(respuesta) {
     const texto = await respuesta.text();
     try {
         return JSON.parse(texto);
@@ -59,7 +59,7 @@ function mostrarPrestamos(prestamos, pagos) {
         );
     });
 
-    selectPrestamo.replaceChildren();
+    selectPagoPrestamo.replaceChildren();
     const opcionVacia = document.createElement("option");
     opcionVacia.value = "";
     opcionVacia.disabled = true;
@@ -67,13 +67,13 @@ function mostrarPrestamos(prestamos, pagos) {
 
     if (!prestamos.length) {
         opcionVacia.textContent = "No hay préstamos disponibles";
-        selectPrestamo.append(opcionVacia);
+        selectPagoPrestamo.append(opcionVacia);
         mostrarEstadoTabla(cuerpo, 6, "No hay préstamos registrados.");
         return;
     }
 
     opcionVacia.textContent = "Seleccione el préstamo";
-    selectPrestamo.append(opcionVacia);
+    selectPagoPrestamo.append(opcionVacia);
     cuerpo.replaceChildren();
 
     prestamos.forEach((prestamo) => {
@@ -82,7 +82,7 @@ function mostrarPrestamos(prestamos, pagos) {
         opcion.dataset.documento = prestamo.documento;
         opcion.dataset.nombre = `${prestamo.nombres} ${prestamo.apellidos}`;
         opcion.textContent = `#${prestamo.idPrestamo} · ${opcion.dataset.nombre} · ${prestamo.documento}`;
-        selectPrestamo.append(opcion);
+        selectPagoPrestamo.append(opcion);
 
         const valorPrestamo = Number(prestamo.valorPrestamo) || 0;
         const numeroCuotas = Math.max(1, Number(prestamo.numeroCuotas) || 1);
@@ -143,7 +143,7 @@ async function consultarApi(url, mensajeError) {
         return null;
     }
 
-    const resultado = await leerJson(respuesta);
+    const resultado = await leerJsonPago(respuesta);
     if (!respuesta.ok || !resultado.success) {
         throw new Error(resultado.mensaje || resultado.message || mensajeError);
     }
@@ -167,22 +167,23 @@ async function cargarDatosPagos() {
     } catch (error) {
         mostrarEstadoTabla(cuerpoPrestamos, 6, error.message);
         mostrarEstadoTabla(cuerpoAbonos, 4, error.message);
-        selectPrestamo.replaceChildren();
+        selectPagoPrestamo.replaceChildren();
         const opcionError = document.createElement("option");
         opcionError.value = "";
         opcionError.textContent = error.message;
         opcionError.disabled = true;
         opcionError.selected = true;
-        selectPrestamo.append(opcionError);
+        selectPagoPrestamo.append(opcionError);
     }
 }
 
+window.addEventListener("prestamos:actualizados", cargarDatosPagos);
 
 document.getElementById("formPagos")?.addEventListener("submit", async (e) => {
     e.preventDefault();
     const boton = e.target.querySelector('button[type="submit"]');
     const valor = totalNeto();
-    if (!selectPrestamo.value || valor <= 0) {
+    if (!selectPagoPrestamo.value || valor <= 0) {
         alert("Seleccione el préstamo e ingrese el valor de la cuota.");
         return;
     }
@@ -193,7 +194,7 @@ document.getElementById("formPagos")?.addEventListener("submit", async (e) => {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({
-                idPrestamo: Number(selectPrestamo.value),
+                idPrestamo: Number(selectPagoPrestamo.value),
                 valorCuota: valor,
                 fechaPago: fechaPago.value.slice(0, 10)
             })
@@ -202,7 +203,7 @@ document.getElementById("formPagos")?.addEventListener("submit", async (e) => {
             window.location.href = "login.html";
             return;
         }
-        const resultado = await leerJson(respuesta);
+        const resultado = await leerJsonPago(respuesta);
         if (!respuesta.ok || !resultado.success) {
             throw new Error(resultado.mensaje || resultado.message || "No se pudo registrar la cuota");
         }
