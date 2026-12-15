@@ -86,6 +86,23 @@ body {
     align-items: center;
 }
 
+.perfil-campo.form-control {
+    width: 100%;
+    display: block;
+}
+
+.perfil-campo.form-control:focus {
+    background: rgba(0, 0, 0, 0.35);
+    border-color: #ffffff;
+    color: #ffffff;
+    box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.15);
+}
+
+.perfil-campo.form-control option {
+    background: #4a085c;
+    color: #ffffff;
+}
+
 .perfil-pie {
     border-top: 1px solid rgba(255, 255, 255, 0.22);
 }

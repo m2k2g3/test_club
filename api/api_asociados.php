@@ -3,6 +3,7 @@ session_start();
 header("Content-Type: application/json; charset=UTF-8");
 
 require_once __DIR__ . "/../models/Asociado.php";
+require_once __DIR__ . "/validacion_clave.php";
 
 const GENEROS = ["Masculino", "Femenino", "Otro"];
 const ROLES = ["admin", "asociado"];
@@ -81,7 +82,7 @@ function validarAsociado(array $datos): array
         "documento"           => $documento,
         "nombres"             => $nombres,
         "apellidos"           => $apellidos,
-        "fechaNacimiento"     => $fecha,
+        "fechaNacimiento"     => $f->format('Y-m-d'),
         "genero"              => $genero,
         "direccionResidencia" => $direccion,
         "ciudad"              => $ciudad,
@@ -90,6 +91,21 @@ function validarAsociado(array $datos): array
         "rol"                 => $rol,
         "clave"               => $clave
     ];
+}
+
+function validarRegistro(array $datos): array
+{
+    $datosValidados = validarAsociado($datos);
+    $clave = $datos['clave'] ?? "";
+
+    if (!is_string($clave)) {
+        http_response_code(400);
+        throw new Exception("La contraseña no es válida");
+    }
+    validarClaveRegistro($clave);
+
+    $datosValidados["rol"] = "asociado";
+    return $datosValidados;
 }
 
 function validarID($id): int
@@ -114,7 +130,7 @@ try {
     }
 
     $metodo = $_SERVER["REQUEST_METHOD"];
-    if (!in_array($metodo, ["GET", "PUT", "DELETE"], true)) {
+    if (!in_array($metodo, ["GET", "POST", "PUT", "DELETE"], true)) {
         http_response_code(405);
         throw new Exception("Método HTTP no permitido");
     }
@@ -129,6 +145,20 @@ try {
                 "asociados" => $asociado->obtenerTodos()
             ];
             http_response_code(200);
+            break;
+
+        case "POST":
+            $datos = validarRegistro(leerDatos());
+            if (!$asociado->registrar($datos)) {
+                http_response_code(500);
+                throw new Exception("Error al registrar el asociado");
+            }
+            http_response_code(201);
+            $resultado = [
+                "success" => true,
+                "mensaje" => "Asociado registrado correctamente.",
+                "message" => "Asociado registrado correctamente."
+            ];
             break;
 
         case "PUT":

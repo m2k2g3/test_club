@@ -39,17 +39,25 @@ class Pago
         return (int)$this->conexion->lastInsertId();
     }
 
-    public function listar(?int $idPrestamo = null): array
+    public function listar(?int $idPrestamo = null, ?int $idAsociado = null): array
     {
         $sql = "SELECT pc.idPago, pc.valorCuota, pc.fechaPago, pc.idPrestamo,
                        p.valorPrestamo, a.documento, a.nombres, a.apellidos
                 FROM pagos_cuotas pc
                 INNER JOIN prestamos p ON pc.idPrestamo = p.idPrestamo
                 INNER JOIN asociados a ON p.idAsociado = a.idAsociado";
+        $condiciones = [];
         $parametros = [];
         if ($idPrestamo !== null) {
-            $sql .= " WHERE pc.idPrestamo = :idPrestamo";
+            $condiciones[] = "pc.idPrestamo = :idPrestamo";
             $parametros[":idPrestamo"] = $idPrestamo;
+        }
+        if ($idAsociado !== null) {
+            $condiciones[] = "p.idAsociado = :idAsociado";
+            $parametros[":idAsociado"] = $idAsociado;
+        }
+        if ($condiciones) {
+            $sql .= " WHERE " . implode(" AND ", $condiciones);
         }
         $sql .= " ORDER BY pc.fechaPago DESC, pc.idPago DESC";
 

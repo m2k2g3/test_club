@@ -13,25 +13,30 @@ class Actividad
     }
 
     public function obtenerActividades(?int $idAsociado = null): array
-    {
-        $sql = "SELECT act.*";
-        $parametros = [];
+{
+    $sql = "SELECT act.*";
+    $parametros = [];
 
-        if ($idAsociado !== null) {
-            $sql .= ", CASE WHEN aa.idParticipacion IS NULL THEN 0 ELSE 1 END AS usuarioInscrito
-                     FROM actividades act
-                     LEFT JOIN actividades_asociado aa
-                       ON aa.idActividad = act.idActividad AND aa.idAsociado = :idAsociado";
-            $parametros[":idAsociado"] = $idAsociado;
-        } else {
-            $sql .= " FROM actividades act";
-        }
-
-        $sql .= " ORDER BY act.fechaEvento ASC";
-        $consulta = $this->conexion->prepare($sql);
-        $consulta->execute($parametros);
-        return $consulta->fetchAll();
+    if ($idAsociado !== null) {
+        $sql .= ", CASE
+                     WHEN EXISTS (
+                         SELECT 1
+                         FROM actividades_asociado aa
+                         WHERE aa.idActividad = act.idActividad
+                           AND aa.idAsociado = :idAsociado
+                     ) THEN 1
+                     ELSE 0
+                   END AS usuarioInscrito";
+        $parametros[":idAsociado"] = $idAsociado;
     }
+
+    $sql .= " FROM actividades act ORDER BY act.fechaEvento ASC";
+
+    $consulta = $this->conexion->prepare($sql);
+    $consulta->execute($parametros);
+
+    return $consulta->fetchAll();
+}
 
     public function guardar(array $datos): bool
     {
@@ -152,10 +157,12 @@ class Actividad
         $asociados = $consulta->fetchAll();
 
         $total = (float)$actividad["totalRecaudado"];
-        $fondoClub = $total * 0.50;
-        $fondoAsociados = $total * 0.50;
+        $fondoClub = round($total * 0.50, 2);
+        $fondoAsociados = round($total - $fondoClub, 2);
         $cantidad = count($asociados);
-        $gananciaPorAsociado = $cantidad > 0 ? $fondoAsociados / $cantidad : 0.0;
+        $gananciaPorAsociado = $cantidad > 0
+            ? round($fondoAsociados / $cantidad, 2)
+            : 0.0;
 
         return [
             "idActividad"          => (int)$actividad["idActividad"],

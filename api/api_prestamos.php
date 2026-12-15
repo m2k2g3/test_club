@@ -14,20 +14,17 @@ function leerDatos(): array
     return $datos;
 }
 
-function exigirAdmin(): void
+function exigirSesion(): string
 {
     if (!isset($_SESSION["email"], $_SESSION["rol"])) {
         http_response_code(401);
-        throw new Exception("Inicie sesión para gestionar los préstamos");
+        throw new Exception("Inicie sesión para consultar los préstamos");
     }
-    if ($_SESSION["rol"] !== "admin") {
-        http_response_code(403);
-        throw new Exception("No tienes permisos para gestionar préstamos");
-    }
+    return (string)$_SESSION["rol"];
 }
 
 try {
-    exigirAdmin();
+    $rol = exigirSesion();
     $metodo = $_SERVER["REQUEST_METHOD"];
     if (!in_array($metodo, ["GET", "POST"], true)) {
         http_response_code(405);
@@ -37,8 +34,13 @@ try {
     $prestamo = new Prestamo();
 
     if ($metodo === "GET") {
+        $idAsociadoSesion = (int)($_SESSION["idAsociado"] ?? 0);
         $documento = trim((string)($_GET["documento"] ?? ""));
         if ($documento !== "") {
+            if ($rol !== "admin" && $documento !== (string)($_SESSION["documento"] ?? "")) {
+                http_response_code(403);
+                throw new Exception("Solo puedes consultar tus propios préstamos");
+            }
             if (!preg_match('/^\d{5,15}$/', $documento)) {
                 http_response_code(400);
                 throw new Exception("Ingrese una cédula válida");
@@ -52,8 +54,23 @@ try {
             return;
         }
 
-        echo json_encode(["success" => true, "prestamos" => $prestamo->listar()]);
-        return;
+        $idAsociado = $rol === "admin" ? null : $idAsociadoSesion;
+        if ($idAsociado === null || $idAsociado > 0) {
+            echo json_encode(["success" => true, "prestamos" => $prestamo->listar($idAsociado)]);
+            return;
+        }
+        http_response_code(403);
+        throw new Exception("No se pudo identificar al asociado");
+    }
+
+    if ($rol !== "admin") {
+        http_response_code(403);
+        throw new Exception("No tienes permisos para registrar préstamos");
+    }
+
+    if ($metodo !== "POST") {
+        http_response_code(405);
+        throw new Exception("Método HTTP no permitido");
     }
 
     $datos = leerDatos();
@@ -87,6 +104,13 @@ try {
         "idPrestamo" => $idPrestamo,
         "mensaje"    => "Préstamo registrado con el código " . $idPrestamo . ".",
         "message"    => "Préstamo registrado con el código " . $idPrestamo . "."
+    ]);
+} catch (DomainException $e) {
+    http_response_code(409);
+    echo json_encode([
+        "success" => false,
+        "message" => $e->getMessage(),
+        "mensaje" => $e->getMessage()
     ]);
 } catch (PDOException $e) {
     error_log("api_prestamos.php: " . $e->getMessage());

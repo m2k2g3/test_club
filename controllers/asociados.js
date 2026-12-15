@@ -5,7 +5,12 @@
 const listaAsociados = document.getElementById("listaAsociados");
 const modalElemento = document.getElementById("modalAsociado");
 const modalBootstrap = modalElemento ? new bootstrap.Modal(modalElemento) : null;
+const modalRegistroElemento = document.getElementById("modalRegistroAsociado");
+const modalRegistroBootstrap = modalRegistroElemento
+    ? new bootstrap.Modal(modalRegistroElemento)
+    : null;
 const formAsociado = document.getElementById("formAsociado");
+const formRegistroModal = document.getElementById("formRegistroModal");
 const toastElemento = document.getElementById("toastAsociado");
 const toastBootstrap = toastElemento ? new bootstrap.Toast(toastElemento) : null;
 
@@ -28,6 +33,12 @@ const CAMPOS_ASOCIADO = [
 // Evitar la advertencia de accesibilidad (aria-hidden) al cerrar el modal
 modalElemento?.addEventListener("hide.bs.modal", () => {
     if (document.activeElement && modalElemento.contains(document.activeElement)) {
+        document.activeElement.blur();
+    }
+});
+
+modalRegistroElemento?.addEventListener("hide.bs.modal", () => {
+    if (document.activeElement && modalRegistroElemento.contains(document.activeElement)) {
         document.activeElement.blur();
     }
 });
@@ -230,6 +241,14 @@ formAsociado?.addEventListener("submit", async (e) => {
     }
 });
 
+formRegistroModal?.addEventListener("registro:exitoso", async () => {
+    mostrarMensaje("Asociado registrado correctamente.");
+    await cargarAsociados();
+});
+
+if (new URLSearchParams(window.location.search).get("crear") === "1") {
+    modalRegistroBootstrap?.show();
+}
 
 
 // Carga inicial

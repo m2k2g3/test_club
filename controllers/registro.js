@@ -1,28 +1,17 @@
-const form = document.getElementById("FormRegistro");
-
-if (form) {
+document.querySelectorAll("[data-registro]").forEach((form) => {
     form.addEventListener("submit", async function (event) {
         event.preventDefault();
 
         const btnGuardar = form.querySelector("button[type='submit']");
-        const mensajeP = document.getElementById("mensaje_registro");
+        const mensajeP = form.querySelector("[role='status']");
 
-        const clave = form.querySelector("#clave").value;
-        const claveConfirmar = form.querySelector("#clave-confirmar").value;
+        const clave = form.querySelector("[name='clave']").value;
+        const claveConfirmar = form.querySelector("[name='clave-confirmar']").value;
 
-        const reglas = [
-            { ok: clave.length >= 8, msg: "La contraseña debe tener al menos 8 caracteres." },
-            { ok: /[a-z]/.test(clave), msg: "La contraseña debe incluir al menos una letra minúscula." },
-            { ok: /[A-Z]/.test(clave), msg: "La contraseña debe incluir al menos una letra mayúscula." },
-            { ok: /[0-9]/.test(clave), msg: "La contraseña debe incluir al menos un número." },
-            { ok: /[@$!%*?&_\-#]/.test(clave), msg: "La contraseña debe incluir al menos un carácter especial (@$!%*?&-_#)." },
-            { ok: clave === claveConfirmar, msg: "Las contraseñas no coinciden." }
-        ];
-
-        const fallo = reglas.find(r => !r.ok);
+        const fallo = validarClaveRegistro(clave, claveConfirmar);
         if (fallo) {
             if (mensajeP) {
-                mensajeP.textContent = fallo.msg;
+                mensajeP.textContent = fallo;
                 mensajeP.dataset.tipo = "error";
                 mensajeP.style.color = "#ff6b6b";
                 mensajeP.style.fontWeight = "bold";
@@ -68,9 +57,18 @@ if (form) {
 
                 form.reset();
 
-                setTimeout(() => {
-                    window.location.href = "login.html";
-                }, 2000);
+                if (form.dataset.modoModal === "true") {
+                    const modal = form.closest(".modal");
+                    const instancia = modal && window.bootstrap
+                        ? bootstrap.Modal.getInstance(modal)
+                        : null;
+                    instancia?.hide();
+                    form.dispatchEvent(new CustomEvent("registro:exitoso", { bubbles: true }));
+                } else {
+                    setTimeout(() => {
+                        window.location.href = "login.html";
+                    }, 2000);
+                }
             } else {
                 if (mensajeP) {
                     mensajeP.dataset.tipo = "error";
@@ -89,4 +87,4 @@ if (form) {
             if (btnGuardar) btnGuardar.disabled = false;
         }
     });
-}
+});

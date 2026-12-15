@@ -20,11 +20,6 @@ try {
         throw new Exception("Inicie sesión para registrar pagos");
     }
 
-    if ($_SESSION["rol"] !== "admin") {
-        http_response_code(403);
-        throw new Exception("No tienes permisos para registrar pagos");
-    }
-
     $metodo = $_SERVER["REQUEST_METHOD"];
     if (!in_array($metodo, ["GET", "POST"], true)) {
         http_response_code(405);
@@ -34,6 +29,12 @@ try {
     $pago = new Pago();
 
     if ($metodo === "GET") {
+        $rol = (string)$_SESSION["rol"];
+        $idAsociado = $rol === "admin" ? null : (int)($_SESSION["idAsociado"] ?? 0);
+        if ($idAsociado !== null && $idAsociado <= 0) {
+            http_response_code(403);
+            throw new Exception("No se pudo identificar al asociado");
+        }
         $idPrestamo = null;
         if (isset($_GET["idPrestamo"]) && $_GET["idPrestamo"] !== "") {
             $idPrestamo = filter_var($_GET["idPrestamo"], FILTER_VALIDATE_INT, ["options" => ["min_range" => 1]]);
@@ -42,7 +43,7 @@ try {
                 throw new Exception("Código de préstamo no válido");
             }
         }
-        echo json_encode(["success" => true, "pagos" => $pago->listar($idPrestamo)]);
+        echo json_encode(["success" => true, "pagos" => $pago->listar($idPrestamo, $idAsociado)]);
         return;
     }
 
@@ -57,7 +58,26 @@ try {
         throw new Exception("Ingrese el código del préstamo, el valor de la cuota y la fecha de pago");
     }
 
-    $idPago = $pago->registrar((float)$valor, $fecha, (int)$idPrestamo);
+    $idPrestamoValido = (int)$idPrestamo;
+    if ($_SESSION["rol"] !== "admin") {
+        $idAsociado = filter_var(
+            $_SESSION["idAsociado"] ?? null,
+            FILTER_VALIDATE_INT,
+            ["options" => ["min_range" => 1]]
+        );
+        if ($idAsociado === false) {
+            http_response_code(403);
+            throw new Exception("No se pudo identificar al asociado");
+        }
+
+        $prestamo = $pago->obtenerPrestamo($idPrestamoValido);
+        if (!$prestamo || (int)$prestamo["idAsociado"] !== (int)$idAsociado) {
+            http_response_code(403);
+            throw new Exception("Solo puedes registrar pagos de tus propios préstamos");
+        }
+    }
+
+    $idPago = $pago->registrar((float)$valor, $fecha, $idPrestamoValido);
     http_response_code(201);
     echo json_encode([
         "success" => true,

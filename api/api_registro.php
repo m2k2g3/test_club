@@ -2,6 +2,7 @@
 header('Content-Type: application/json; charset=utf-8');
 
 require_once __DIR__ . '/../models/Asociado.php';
+require_once __DIR__ . '/validacion_clave.php';
 
 try {
     if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
@@ -59,25 +60,7 @@ try {
         throw new Exception("El campo 'email' no es válido.");
     }
 
-    $clave = $datosNormalizados['clave'];
-    if (mb_strlen($clave) < 8) {
-        http_response_code(400);
-        throw new Exception("La contraseña debe tener al menos 8 caracteres.");
-    }
-
-    $reglas = [
-        '/[A-Z]/'         => "La contraseña debe incluir al menos una letra mayúscula.",
-        '/[a-z]/'         => "La contraseña debe incluir al menos una letra minúscula.",
-        '/\d/'            => "La contraseña debe incluir al menos un número.",
-        '/[@$!%*?&_\-#]/' => "La contraseña debe incluir al menos un carácter especial (@$!%*?&-_#).",
-    ];
-
-    foreach ($reglas as $patron => $mensaje) {
-        if (!preg_match($patron, $clave)) {
-            http_response_code(400);
-            throw new Exception($mensaje);
-        }
-    }
+    validarClaveRegistro($datosNormalizados['clave']);
 
     $asociado = new Asociado();
     $resultado = $asociado->registrar($datosNormalizados);

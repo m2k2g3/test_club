@@ -58,6 +58,10 @@ class ControladorActividades {
         this.modalParticipantes = this.modalParticipantesElemento
             ? new bootstrap.Modal(this.modalParticipantesElemento)
             : null;
+        this.modalRepartoElemento = document.getElementById("modalRepartoActividad");
+        this.modalReparto = this.modalRepartoElemento
+            ? new bootstrap.Modal(this.modalRepartoElemento)
+            : null;
 
         this.registrarEventos();
     }
@@ -65,6 +69,18 @@ class ControladorActividades {
     registrarEventos() {
         this.modalElemento?.addEventListener("hide.bs.modal", () => {
             if (document.activeElement && this.modalElemento.contains(document.activeElement)) {
+                document.activeElement.blur();
+            }
+        });
+
+        this.modalRepartoElemento?.addEventListener("hide.bs.modal", () => {
+            if (document.activeElement && this.modalRepartoElemento.contains(document.activeElement)) {
+                document.activeElement.blur();
+            }
+        });
+
+        this.modalParticipantesElemento?.addEventListener("hide.bs.modal", () => {
+            if (document.activeElement && this.modalParticipantesElemento.contains(document.activeElement)) {
                 document.activeElement.blur();
             }
         });
@@ -139,12 +155,23 @@ class ControladorActividades {
 
     crearBotonesFila(actividad) {
         if (this.esAdmin) {
-            return [
+            const botones = [
                 this.crearBoton({
                     texto: "Ver integrantes",
                     clases: "btn btn-sm btn-outline-light me-2",
                     onClick: () => this.abrirParticipantes(actividad)
                 }),
+            ];
+
+            if (Number(actividad.totalRecaudado || 0) > 0) {
+                botones.push(this.crearBoton({
+                    texto: "Ver reparto",
+                    clases: "btn btn-sm btn-outline-light me-2",
+                    onClick: () => this.abrirReparto(actividad)
+                }));
+            }
+
+            botones.push(
                 this.crearBoton({
                     html: '<i class="bi bi-pencil-square"></i>',
                     clases: "btn btn-sm btn-outline-primary me-2",
@@ -157,7 +184,8 @@ class ControladorActividades {
                     titulo: "Eliminar actividad",
                     onClick: () => this.eliminarActividad(actividad)
                 })
-            ];
+            );
+            return botones;
         }
 
         const yaInscrito = Number(actividad.usuarioInscrito) === 1;
@@ -328,6 +356,69 @@ class ControladorActividades {
 
             this.pintarParticipantes(respuesta.participantes);
             this.modalParticipantes?.show();
+        } catch (error) {
+            this.mostrarMensaje(error.message, true);
+        }
+    }
+
+    formatearCOP(valor) {
+        return Number(valor || 0).toLocaleString("es-CO", {
+            style: "currency",
+            currency: "COP"
+        });
+    }
+
+    pintarReparto(reparto) {
+        document.getElementById("tituloModalReparto").textContent =
+            `Reparto: ${reparto.nombreActividad}`;
+        document.getElementById("repartoTotal").textContent =
+            this.formatearCOP(reparto.totalRecaudado);
+        document.getElementById("repartoClub").textContent =
+            this.formatearCOP(reparto.fondoClub);
+        document.getElementById("repartoAsociados").textContent =
+            this.formatearCOP(reparto.fondoAsociados);
+        document.getElementById("repartoParticipantes").textContent =
+            String(reparto.participantes);
+        document.getElementById("repartoPorAsociado").textContent =
+            this.formatearCOP(reparto.gananciaPorAsociado);
+
+        const lista = document.getElementById("listaRepartoAsociados");
+        lista.replaceChildren();
+
+        if (!reparto.asociados || reparto.asociados.length === 0) {
+            const fila = document.createElement("tr");
+            const celda = document.createElement("td");
+            celda.colSpan = 4;
+            celda.className = "text-center";
+            celda.textContent = "No hay asociados inscritos en esta actividad.";
+            fila.append(celda);
+            lista.append(fila);
+            return;
+        }
+
+        reparto.asociados.forEach((asociado) => {
+            const fila = document.createElement("tr");
+            fila.append(
+                this.crearCelda(asociado.documento),
+                this.crearCelda(asociado.nombres),
+                this.crearCelda(asociado.apellidos),
+                this.crearCelda(this.formatearCOP(reparto.gananciaPorAsociado))
+            );
+            lista.append(fila);
+        });
+    }
+
+    async abrirReparto(actividad) {
+        try {
+            const respuesta = await this.api.solicitar(
+                "GET",
+                null,
+                `?accion=reparto&idActividad=${actividad.idActividad}`
+            );
+            if (!respuesta) return;
+
+            this.pintarReparto(respuesta.reparto);
+            this.modalReparto?.show();
         } catch (error) {
             this.mostrarMensaje(error.message, true);
         }

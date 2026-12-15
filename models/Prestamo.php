@@ -22,27 +22,27 @@ class Prestamo
     public function crear(int $idAsociado, float $nuevoValor, float $tasaInteres, int $numeroCuotas, string $fechaPrestamo): int
     {
         if ($nuevoValor <= 0) {
-            throw new Exception("El valor del préstamo debe ser mayor que cero");
+            throw new DomainException("El valor del préstamo debe ser mayor que cero");
         }
         if ($numeroCuotas < 1) {
-            throw new Exception("El número de cuotas debe ser al menos 1");
+            throw new DomainException("El número de cuotas debe ser al menos 1");
         }
         if ($tasaInteres < 0) {
-            throw new Exception("La tasa de interés no puede ser negativa");
+            throw new DomainException("La tasa de interés no puede ser negativa");
         }
 
-        $consultaCant = $this->conexion->prepare("SELECT COUNT(*) FROM prestamos WHERE idAsociado = :idAsociado");
-        $consultaCant->execute([':idAsociado' => $idAsociado]);
-        if ($consultaCant->fetchColumn() >= self::MAXIMO_PRESTAMOS) {
-            throw new Exception("El asociado ya alcanzó el límite máximo de 3 préstamos permitidos.");
+        $prestamosActivos = $this->obtenerPrestamosActivos($idAsociado);
+        if (count($prestamosActivos) >= self::MAXIMO_PRESTAMOS) {
+            throw new DomainException("El asociado ya alcanzó el límite máximo de 3 préstamos activos.");
         }
 
-        $consultaTotal = $this->conexion->prepare("SELECT COALESCE(SUM(valorPrestamo), 0) FROM prestamos WHERE idAsociado = :idAsociado");
-        $consultaTotal->execute([':idAsociado' => $idAsociado]);
-        $totalActual = (float)$consultaTotal->fetchColumn();
+        $totalActual = array_sum(array_column($prestamosActivos, 'valorPrestamo'));
         if (($totalActual + $nuevoValor) > self::TOPE_PESOS) {
             $disponible = self::TOPE_PESOS - $totalActual;
-            throw new Exception("El monto excede el tope de 80 millones de pesos. Cupo disponible: $" . number_format($disponible, 2));
+            throw new DomainException(
+                "El monto excede el tope de 80 millones de pesos. Cupo disponible: $" .
+                number_format($disponible, 2)
+            );
         }
 
         $sql = "INSERT INTO prestamos (valorPrestamo, tasaInteres, numeroCuotas, fechaPrestamo, idAsociado)
@@ -59,15 +59,50 @@ class Prestamo
         return (int)$this->conexion->lastInsertId();
     }
 
-    public function listar(): array
+    private function obtenerPrestamosActivos(int $idAsociado): array
+    {
+        $sql = "SELECT p.idPrestamo, p.valorPrestamo, p.tasaInteres, p.numeroCuotas,
+                       COALESCE(SUM(pc.valorCuota), 0) AS totalAbonado
+                FROM prestamos p
+                LEFT JOIN pagos_cuotas pc ON pc.idPrestamo = p.idPrestamo
+                WHERE p.idAsociado = :idAsociado
+                GROUP BY p.idPrestamo, p.valorPrestamo, p.tasaInteres, p.numeroCuotas";
+        $consulta = $this->conexion->prepare($sql);
+        $consulta->execute([':idAsociado' => $idAsociado]);
+
+        $activos = [];
+        foreach ($consulta->fetchAll(PDO::FETCH_ASSOC) as $prestamo) {
+            $valor = (float)$prestamo['valorPrestamo'];
+            $tasa = (float)$prestamo['tasaInteres'] / 100;
+            $cuotas = max(1, (int)$prestamo['numeroCuotas']);
+            $totalEstimado = $tasa > 0
+                ? $valor * ($tasa * pow(1 + $tasa, $cuotas)) /
+                    (pow(1 + $tasa, $cuotas) - 1) * $cuotas
+                : $valor;
+            $totalAbonado = (float)$prestamo['totalAbonado'];
+
+            if ($totalAbonado < round($totalEstimado)) {
+                $activos[] = $prestamo;
+            }
+        }
+
+        return $activos;
+    }
+
+    public function listar(?int $idAsociado = null): array
     {
         $sql = "SELECT p.idPrestamo, p.valorPrestamo, p.tasaInteres, p.numeroCuotas, p.fechaPrestamo,
                        a.idAsociado, a.documento, a.nombres, a.apellidos
                 FROM prestamos p
-                INNER JOIN asociados a ON p.idAsociado = a.idAsociado
-                ORDER BY p.idPrestamo DESC";
+                INNER JOIN asociados a ON p.idAsociado = a.idAsociado";
+        $parametros = [];
+        if ($idAsociado !== null) {
+            $sql .= " WHERE p.idAsociado = :idAsociado";
+            $parametros[':idAsociado'] = $idAsociado;
+        }
+        $sql .= " ORDER BY p.idPrestamo DESC";
         $consulta = $this->conexion->prepare($sql);
-        $consulta->execute();
+        $consulta->execute($parametros);
         return $consulta->fetchAll();
     }
 
@@ -81,13 +116,10 @@ class Prestamo
             return null;
         }
 
-        $conteo = $this->conexion->prepare("SELECT COUNT(*) FROM prestamos WHERE idAsociado = :idAsociado");
-        $conteo->execute([":idAsociado" => $fila["idAsociado"]]);
-        $total = $this->conexion->prepare("SELECT COALESCE(SUM(valorPrestamo), 0) FROM prestamos WHERE idAsociado = :idAsociado");
-        $total->execute([":idAsociado" => $fila["idAsociado"]]);
-        $acumulado = (float)$total->fetchColumn();
+        $prestamosActivos = $this->obtenerPrestamosActivos((int)$fila["idAsociado"]);
+        $acumulado = array_sum(array_column($prestamosActivos, 'valorPrestamo'));
 
-        $fila["prestamosActuales"] = (int)$conteo->fetchColumn();
+        $fila["prestamosActuales"] = count($prestamosActivos);
         $fila["totalAcumulado"] = $acumulado;
         $fila["cupoDisponible"] = max(0, self::TOPE_PESOS - $acumulado);
         return $fila;

@@ -118,6 +118,56 @@
         </div>
     </div>
 
+    <div class="modal fade" id="modalRepartoActividad" tabindex="-1"
+        aria-labelledby="tituloModalReparto" aria-hidden="true">
+        <div class="modal-dialog modal-lg modal-dialog-scrollable">
+            <div class="modal-content modal-actividad">
+                <div class="modal-header">
+                    <h2 class="modal-title" id="tituloModalReparto">Reparto de la actividad</h2>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="row g-3 mb-4">
+                        <div class="col-md-4">
+                            <span class="form-label">Total recaudado</span>
+                            <div class="detalle-campo" id="repartoTotal">-</div>
+                        </div>
+                        <div class="col-md-4">
+                            <span class="form-label">50% para el club</span>
+                            <div class="detalle-campo" id="repartoClub">-</div>
+                        </div>
+                        <div class="col-md-4">
+                            <span class="form-label">50% para asociados</span>
+                            <div class="detalle-campo" id="repartoAsociados">-</div>
+                        </div>
+                    </div>
+
+                    <p class="text-white mb-3">
+                        Participantes: <strong id="repartoParticipantes">0</strong>.
+                        Valor por asociado: <strong id="repartoPorAsociado">-</strong>.
+                    </p>
+
+                    <div class="table-responsive">
+                        <table class="table tabla-actividades mb-0">
+                            <thead>
+                                <tr>
+                                    <th>Documento</th>
+                                    <th>Nombres</th>
+                                    <th>Apellidos</th>
+                                    <th>Valor recibido</th>
+                                </tr>
+                            </thead>
+                            <tbody id="listaRepartoAsociados"></tbody>
+                        </table>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn-cancelar" data-bs-dismiss="modal">Cerrar</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
     <div class="modal fade" id="modalParticipantes" tabindex="-1" aria-labelledby="tituloModalParticipantes" aria-hidden="true">
         <div class="modal-dialog modal-lg">
             <div class="modal-content modal-actividad">

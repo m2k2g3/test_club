@@ -2,12 +2,17 @@ const API_URL = "../api/api_prestamos.php";
 const dialogPrestamo = document.getElementById("dialogPrestamo");
 const form = document.getElementById("formPrestamoDialog");
 const inputBuscar = document.getElementById("buscarAsociado");
-const selectPrestamo = document.getElementById("seleccionPrestamo");
+const selectPrestamoDialog = document.getElementById("seleccionPrestamo");
 const inputDoc = document.getElementById("docSolicitante");
 const inputValor = document.getElementById("valorPrestamo");
 const inputTasa = document.getElementById("tasaInteres");
 const inputCuotas = document.getElementById("numeroCuotas");
 const inputFecha = document.getElementById("fechaPrestamo");
+const esAdmin = (localStorage.getItem("rol") || "").toLowerCase() === "admin";
+
+if (!esAdmin) {
+    document.getElementById("btnAbrirDialogPrestamo")?.classList.add("d-none");
+}
 
 let listaPrestamos = [];
 
@@ -35,7 +40,7 @@ function renderizarLista(filtro = "") {
         return !q || nombreCompleto.includes(q) || doc.includes(q) || id.includes(q);
     });
 
-    selectPrestamo.innerHTML = "";
+    selectPrestamoDialog.innerHTML = "";
     const optInicial = document.createElement("option");
     optInicial.value = "";
     optInicial.disabled = true;
@@ -43,7 +48,7 @@ function renderizarLista(filtro = "") {
     optInicial.textContent = filtrados.length
         ? "Seleccione el préstamo o asociado"
         : "Sin coincidencias en préstamos";
-    selectPrestamo.appendChild(optInicial);
+    selectPrestamoDialog.appendChild(optInicial);
 
     for (const p of filtrados) {
         const opt = document.createElement("option");
@@ -54,7 +59,7 @@ function renderizarLista(filtro = "") {
         opt.dataset.valor = p.valorPrestamo;
         const montoFormateado = Number(p.valorPrestamo || 0).toLocaleString("es-CO");
         opt.textContent = `${p.documento} - ${p.nombres} ${p.apellidos} · #${p.idPrestamo} ($${montoFormateado})`;
-        selectPrestamo.appendChild(opt);
+        selectPrestamoDialog.appendChild(opt);
     }
 }
 
@@ -126,7 +131,7 @@ inputDoc?.addEventListener("change", (e) => {
     consultarPorDocumento(e.target.value);
 });
 
-selectPrestamo?.addEventListener("change", (e) => {
+selectPrestamoDialog?.addEventListener("change", (e) => {
     const opt = e.target.selectedOptions[0];
     if (!opt) return;
     if (opt.dataset.documento) inputDoc.value = opt.dataset.documento;
