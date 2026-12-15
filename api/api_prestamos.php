@@ -35,20 +35,29 @@ try {
 
     if ($metodo === "GET") {
         $idAsociadoSesion = (int)($_SESSION["idAsociado"] ?? 0);
-        $documento = trim((string)($_GET["documento"] ?? ""));
-        if ($documento !== "") {
-            if ($rol !== "admin" && $documento !== (string)($_SESSION["documento"] ?? "")) {
+        $identificador = trim((string)(
+            $_GET["identificador"] ?? $_GET["documento"] ?? ""
+        ));
+        if ($identificador !== "") {
+            if (
+                $rol !== "admin"
+                && $identificador !== (string)($_SESSION["documento"] ?? "")
+                && $identificador !== (string)($_SESSION["email"] ?? "")
+            ) {
                 http_response_code(403);
                 throw new Exception("Solo puedes consultar tus propios préstamos");
             }
-            if (!preg_match('/^\d{5,15}$/', $documento)) {
+            if (
+                !preg_match('/^\d{5,15}$/', $identificador)
+                && !filter_var($identificador, FILTER_VALIDATE_EMAIL)
+            ) {
                 http_response_code(400);
-                throw new Exception("Ingrese una cédula válida");
+                throw new Exception("Ingrese una cédula o correo válido");
             }
-            $asociado = $prestamo->buscarAsociadoPorDocumento($documento);
+            $asociado = $prestamo->buscarAsociadoPorIdentificador($identificador);
             if (!$asociado) {
                 http_response_code(404);
-                throw new Exception("No hay un asociado con esa cédula");
+                throw new Exception("No hay un asociado con esa cédula o correo");
             }
             echo json_encode(["success" => true, "asociado" => $asociado]);
             return;
@@ -74,6 +83,15 @@ try {
     }
 
     $datos = leerDatos();
+    $idSolicitud = filter_var(
+        $datos["idSolicitud"] ?? null,
+        FILTER_VALIDATE_INT,
+        ["options" => ["min_range" => 1]]
+    );
+    if (($datos["idSolicitud"] ?? null) !== null && $idSolicitud === false) {
+        http_response_code(400);
+        throw new Exception("ID de solicitud no válido");
+    }
     $documento = trim((string)($datos["documento"] ?? ""));
     if (!preg_match('/^\d{5,15}$/', $documento)) {
         http_response_code(400);
@@ -97,7 +115,22 @@ try {
         throw new Exception("Ingrese valor, tasa, número de cuotas y fecha del préstamo");
     }
 
-    $idPrestamo = $prestamo->crear((int)$asociado["idAsociado"], (float)$valor, (float)$tasa, (int)$cuotas, $fecha);
+    $idPrestamo = $idSolicitud !== false && $idSolicitud !== null
+        ? $prestamo->crearDesdeSolicitud(
+            (int)$asociado["idAsociado"],
+            (float)$valor,
+            (float)$tasa,
+            (int)$cuotas,
+            $fecha,
+            (int)$idSolicitud
+        )
+        : $prestamo->crear(
+            (int)$asociado["idAsociado"],
+            (float)$valor,
+            (float)$tasa,
+            (int)$cuotas,
+            $fecha
+        );
     http_response_code(201);
     echo json_encode([
         "success"    => true,

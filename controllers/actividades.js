@@ -205,7 +205,7 @@ class ControladorActividades {
         if (this.actividades.length === 0) {
             const fila = document.createElement("tr");
             const celda = document.createElement("td");
-            celda.colSpan = 5;
+            celda.colSpan = 6;
             celda.className = "text-center py-4 text-muted";
             celda.textContent = "No hay actividades disponibles.";
             fila.append(celda);
@@ -215,15 +215,26 @@ class ControladorActividades {
 
         this.actividades.forEach((actividad) => {
             const fila = document.createElement("tr");
-            const montoRecaudado = Number(actividad.totalRecaudado || 0).toLocaleString("es-CO", {
-                style: "currency",
-                currency: "COP"
-            });
+            const totalRecaudado = Number(actividad.totalRecaudado || 0);
+            const montoRecaudado = totalRecaudado <= 0
+                ? "Pendiente..."
+                : totalRecaudado.toLocaleString("es-CO", {
+                    style: "currency",
+                    currency: "COP"
+                });
+            const cuotaInscripcion = Number(actividad.cuotaInscripcion || 0);
+            const textoCuota = cuotaInscripcion <= 0
+                ? "Gratis"
+                : cuotaInscripcion.toLocaleString("es-CO", {
+                    style: "currency",
+                    currency: "COP"
+                });
 
             fila.append(
                 this.crearCelda(actividad.nombreActividad),
                 this.crearCelda(actividad.fechaEvento),
                 this.crearCelda(actividad.municipio),
+                this.crearCelda(textoCuota),
                 this.crearCelda(montoRecaudado)
             );
 
@@ -241,6 +252,8 @@ class ControladorActividades {
         document.getElementById("idActividad").value = "";
         document.getElementById("tituloModalActividad").textContent = "Nueva actividad";
         document.getElementById("campoTotalRecaudado").classList.add("d-none");
+        document.getElementById("campoCuotaInscripcion").classList.remove("d-none");
+        document.getElementById("cuotaInscripcion").value = 0;
         this.modalBootstrap?.show();
     }
 
@@ -250,6 +263,8 @@ class ControladorActividades {
         document.getElementById("nombreActividad").value = actividad.nombreActividad;
         document.getElementById("fechaEvento").value = actividad.fechaEvento;
         document.getElementById("municipio").value = actividad.municipio;
+        document.getElementById("cuotaInscripcion").value =
+            actividad.cuotaInscripcion || 0;
 
         document.getElementById("campoTotalRecaudado").classList.remove("d-none");
         document.getElementById("totalRecaudado").value = actividad.totalRecaudado || 0;
@@ -286,6 +301,8 @@ class ControladorActividades {
             datos.idActividad = parseInt(id, 10);
             datos.totalRecaudado = parseFloat(document.getElementById("totalRecaudado").value) || 0;
         }
+        datos.cuotaInscripcion =
+            parseFloat(document.getElementById("cuotaInscripcion").value) || 0;
 
         try {
             const respuesta = await this.api.solicitar(metodo, datos);

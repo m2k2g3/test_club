@@ -21,7 +21,7 @@ try {
     }
 
     $metodo = $_SERVER["REQUEST_METHOD"];
-    if (!in_array($metodo, ["GET", "POST"], true)) {
+    if (!in_array($metodo, ["GET", "POST", "DELETE"], true)) {
         http_response_code(405);
         throw new Exception("Método HTTP no permitido");
     }
@@ -30,6 +30,7 @@ try {
     $rol = (string)$_SESSION["rol"];
 
     if ($metodo === "GET") {
+        $solicitud->eliminarAntiguasFinalizadas();
         $idAsociado = $rol === "admin" ? null : (int)($_SESSION["idAsociado"] ?? 0);
         if ($idAsociado !== null && $idAsociado <= 0) {
             http_response_code(403);
@@ -38,6 +39,35 @@ try {
         echo json_encode([
             "success"     => true,
             "solicitudes" => $solicitud->listar($idAsociado)
+        ]);
+        return;
+    }
+
+    if ($metodo === "DELETE") {
+        if ($rol !== "admin") {
+            http_response_code(403);
+            throw new Exception("Solo el administrador puede denegar solicitudes");
+        }
+
+        $datos = leerDatosSolicitud();
+        $idSolicitud = filter_var(
+            $datos["idSolicitud"] ?? null,
+            FILTER_VALIDATE_INT,
+            ["options" => ["min_range" => 1]]
+        );
+        if ($idSolicitud === false) {
+            http_response_code(400);
+            throw new Exception("ID de solicitud no válido");
+        }
+
+        if (!$solicitud->denegar((int)$idSolicitud)) {
+            http_response_code(404);
+            throw new Exception("No se encontró la solicitud");
+        }
+
+        echo json_encode([
+            "success" => true,
+            "mensaje" => "Solicitud denegada. Se eliminará automáticamente."
         ]);
         return;
     }

@@ -21,6 +21,75 @@ class Prestamo
 
     public function crear(int $idAsociado, float $nuevoValor, float $tasaInteres, int $numeroCuotas, string $fechaPrestamo): int
     {
+        return $this->crearInterno(
+            $idAsociado,
+            $nuevoValor,
+            $tasaInteres,
+            $numeroCuotas,
+            $fechaPrestamo
+        );
+    }
+
+    public function crearDesdeSolicitud(
+        int $idAsociado,
+        float $nuevoValor,
+        float $tasaInteres,
+        int $numeroCuotas,
+        string $fechaPrestamo,
+        int $idSolicitud
+    ): int {
+        $this->conexion->beginTransaction();
+        try {
+            $consultaSolicitud = $this->conexion->prepare(
+                "SELECT idSolicitud
+                 FROM solicitudes_prestamos
+                 WHERE idSolicitud = :idSolicitud
+                   AND idAsociado = :idAsociado
+                   AND estado = 'pendiente'"
+            );
+            $consultaSolicitud->execute([
+                ':idSolicitud' => $idSolicitud,
+                ':idAsociado'  => $idAsociado
+            ]);
+            if (!$consultaSolicitud->fetchColumn()) {
+                throw new DomainException("La solicitud ya no está disponible");
+            }
+
+            $idPrestamo = $this->crearInterno(
+                $idAsociado,
+                $nuevoValor,
+                $tasaInteres,
+                $numeroCuotas,
+                $fechaPrestamo
+            );
+
+            $consultaAprobar = $this->conexion->prepare(
+                "UPDATE solicitudes_prestamos
+                 SET estado = 'aprobada', fechaAprobacion = CURRENT_TIMESTAMP
+                 WHERE idSolicitud = :idSolicitud
+                   AND estado = 'pendiente'"
+            );
+            $consultaAprobar->execute([':idSolicitud' => $idSolicitud]);
+            if ($consultaAprobar->rowCount() === 0) {
+                throw new DomainException("La solicitud ya no está disponible");
+            }
+
+            $this->conexion->commit();
+            return $idPrestamo;
+        } catch (Throwable $e) {
+            $this->conexion->rollBack();
+            throw $e;
+        }
+    }
+
+    private function crearInterno(
+        int $idAsociado,
+        float $nuevoValor,
+        float $tasaInteres,
+        int $numeroCuotas,
+        string $fechaPrestamo
+    ): int
+    {
         if ($nuevoValor <= 0) {
             throw new DomainException("El valor del préstamo debe ser mayor que cero");
         }
@@ -108,9 +177,17 @@ class Prestamo
 
     public function buscarAsociadoPorDocumento(string $documento): ?array
     {
-        $sql = "SELECT idAsociado, documento, nombres, apellidos FROM asociados WHERE documento = :documento LIMIT 1";
+        return $this->buscarAsociadoPorIdentificador($documento);
+    }
+
+    public function buscarAsociadoPorIdentificador(string $identificador): ?array
+    {
+        $sql = "SELECT idAsociado, documento, nombres, apellidos
+                FROM asociados
+                WHERE documento = :identificador OR email = :identificador
+                LIMIT 1";
         $consulta = $this->conexion->prepare($sql);
-        $consulta->execute([":documento" => $documento]);
+        $consulta->execute([":identificador" => $identificador]);
         $fila = $consulta->fetch();
         if (!$fila) {
             return null;

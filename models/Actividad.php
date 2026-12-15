@@ -10,6 +10,20 @@ class Actividad
     {
         $conexionDB = new Conexion();
         $this->conexion = $conexionDB->conectar();
+        $this->crearColumnaCuotaInscripcion();
+    }
+
+    private function crearColumnaCuotaInscripcion(): void
+    {
+        $columnas = $this->conexion->query(
+            "SHOW COLUMNS FROM actividades"
+        )->fetchAll(PDO::FETCH_COLUMN);
+        if (!in_array("cuotaInscripcion", $columnas, true)) {
+            $this->conexion->exec(
+                "ALTER TABLE actividades
+                 ADD COLUMN cuotaInscripcion DECIMAL(12,2) NOT NULL DEFAULT 0"
+            );
+        }
     }
 
     public function obtenerActividades(?int $idAsociado = null): array
@@ -40,14 +54,17 @@ class Actividad
 
     public function guardar(array $datos): bool
     {
-        $sql = "INSERT INTO actividades (nombreActividad, fechaEvento, municipio, totalRecaudado)
-                VALUES (:nombreActividad, :fechaEvento, :municipio, :totalRecaudado)";
+        $sql = "INSERT INTO actividades
+                    (nombreActividad, fechaEvento, municipio, totalRecaudado, cuotaInscripcion)
+                VALUES
+                    (:nombreActividad, :fechaEvento, :municipio, :totalRecaudado, :cuotaInscripcion)";
         $consulta = $this->conexion->prepare($sql);
         return $consulta->execute([
             ":nombreActividad" => $datos['nombreActividad'],
             ":fechaEvento"     => $datos['fechaEvento'],
             ":municipio"       => $datos['municipio'],
-            ":totalRecaudado"  => $datos['totalRecaudado'] ?? 0.00
+            ":totalRecaudado"  => $datos['totalRecaudado'] ?? 0.00,
+            ":cuotaInscripcion" => $datos['cuotaInscripcion'] ?? 0.00
         ]);
     }
 
@@ -202,7 +219,8 @@ class Actividad
                 SET nombreActividad = :nombreActividad, 
                     fechaEvento     = :fechaEvento, 
                     municipio       = :municipio, 
-                    totalRecaudado  = :totalRecaudado 
+                    totalRecaudado  = :totalRecaudado,
+                    cuotaInscripcion = :cuotaInscripcion
                 WHERE idActividad   = :idActividad";
                 
         $consulta = $this->conexion->prepare($sql);
@@ -211,6 +229,7 @@ class Actividad
             ":fechaEvento"     => $datos['fechaEvento'],
             ":municipio"       => $datos['municipio'],
             ":totalRecaudado"  => $datos['totalRecaudado'],
+            ":cuotaInscripcion" => $datos['cuotaInscripcion'],
             ":idActividad"     => $datos['idActividad']
         ]);
 

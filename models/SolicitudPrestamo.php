@@ -26,6 +26,22 @@ class SolicitudPrestamo
                     INDEX idx_solicitudes_asociado (idAsociado)
                 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4";
         $this->conexion->exec($sql);
+
+        $columnas = $this->conexion->query(
+            "SHOW COLUMNS FROM solicitudes_prestamos"
+        )->fetchAll(PDO::FETCH_COLUMN);
+        if (!in_array("fechaDenegacion", $columnas, true)) {
+            $this->conexion->exec(
+                "ALTER TABLE solicitudes_prestamos
+                 ADD COLUMN fechaDenegacion TIMESTAMP NULL DEFAULT NULL"
+            );
+        }
+        if (!in_array("fechaAprobacion", $columnas, true)) {
+            $this->conexion->exec(
+                "ALTER TABLE solicitudes_prestamos
+                 ADD COLUMN fechaAprobacion TIMESTAMP NULL DEFAULT NULL"
+            );
+        }
     }
 
     public function registrar(int $idAsociado, float $valor, int $cuotas, string $mensaje): int
@@ -59,5 +75,38 @@ class SolicitudPrestamo
         $consulta = $this->conexion->prepare($sql);
         $consulta->execute($parametros);
         return $consulta->fetchAll();
+    }
+
+    public function denegar(int $idSolicitud): bool
+    {
+        $sql = "UPDATE solicitudes_prestamos
+                SET estado = 'denegada', fechaDenegacion = CURRENT_TIMESTAMP
+                WHERE idSolicitud = :idSolicitud AND estado = 'pendiente'";
+        $consulta = $this->conexion->prepare($sql);
+        $consulta->execute([':idSolicitud' => $idSolicitud]);
+        return $consulta->rowCount() > 0;
+    }
+
+    public function eliminarAntiguasFinalizadas(): int
+    {
+        $sql = "DELETE FROM solicitudes_prestamos
+                WHERE (
+                    estado = 'denegada'
+                    AND fechaDenegacion <= DATE_SUB(NOW(), INTERVAL 24 HOUR)
+                ) OR (
+                    estado = 'aprobada'
+                    AND fechaAprobacion <= DATE_SUB(NOW(), INTERVAL 24 HOUR)
+                )";
+        $consulta = $this->conexion->prepare($sql);
+        $consulta->execute();
+        return $consulta->rowCount();
+    }
+
+    public function eliminar(int $idSolicitud): bool
+    {
+        $sql = "DELETE FROM solicitudes_prestamos WHERE idSolicitud = :idSolicitud";
+        $consulta = $this->conexion->prepare($sql);
+        $consulta->execute([':idSolicitud' => $idSolicitud]);
+        return $consulta->rowCount() > 0;
     }
 }

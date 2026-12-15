@@ -19,10 +19,12 @@ function validarActividades(array $datos): array
     $nombre = $datos['nombreActividad'] ?? null;
     $fecha = $datos['fechaEvento'] ?? null;
     $municipio = $datos['municipio'] ?? null;
+    $cuota = filter_var($datos['cuotaInscripcion'] ?? null, FILTER_VALIDATE_FLOAT);
 
     if (
         !is_string($nombre) || trim($nombre) === "" || strlen($nombre) > 100
         || !is_string($municipio) || trim($municipio) === "" || strlen($municipio) > 50
+        || $cuota === false || $cuota < 0
     ) {
         http_response_code(400);
         throw new Exception("Ingrese un nombre y municipio válidos");
@@ -37,7 +39,8 @@ function validarActividades(array $datos): array
     return [
         "nombreActividad" => trim($nombre),
         "fechaEvento"     => $fecha,
-        "municipio"       => trim($municipio)
+        "municipio"       => trim($municipio),
+        "cuotaInscripcion" => (float)$cuota
     ];
 }
 

@@ -85,6 +85,13 @@ try {
         "mensaje" => "Cuota registrada con el recibo " . $idPago . ".",
         "message" => "Cuota registrada con el recibo " . $idPago . "."
     ]);
+} catch (DomainException $e) {
+    http_response_code(409);
+    echo json_encode([
+        "success" => false,
+        "message" => $e->getMessage(),
+        "mensaje" => $e->getMessage()
+    ]);
 } catch (PDOException $e) {
     error_log("api_pagos.php: " . $e->getMessage());
     http_response_code(500);

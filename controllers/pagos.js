@@ -11,6 +11,7 @@ if (fechaPago) {
 const montoBaseInput = document.getElementById("montoBase");
 const totalNetoTexto = document.getElementById("totalNeto");
 const selectPrestamo = document.getElementById("codigoPrestamo");
+const montoActualPrestamo = document.getElementById("montoActualPrestamo");
 const modalSolicitudElemento = document.getElementById("modalSolicitudPrestamo");
 const modalSolicitudBootstrap = modalSolicitudElemento
     ? new bootstrap.Modal(modalSolicitudElemento)
@@ -61,6 +62,25 @@ function formatearCOP(valor) {
     return Number(valor || 0).toLocaleString("es-CO", { style: "currency", currency: "COP" });
 }
 
+function calcularSaldoRestante(prestamo, totalAbonado) {
+    const valorPrestamo = Number(prestamo.valorPrestamo) || 0;
+    const numeroCuotas = Math.max(1, Number(prestamo.numeroCuotas) || 1);
+    const tasaMensual = (Number(prestamo.tasaInteres) || 0) / 100;
+    const cuotaEstimada = tasaMensual > 0
+        ? valorPrestamo * (tasaMensual * Math.pow(1 + tasaMensual, numeroCuotas)) /
+            (Math.pow(1 + tasaMensual, numeroCuotas) - 1)
+        : valorPrestamo / numeroCuotas;
+    const totalEstimado = Math.round(cuotaEstimada * numeroCuotas);
+    return Math.max(0, totalEstimado - (Number(totalAbonado) || 0));
+}
+
+function actualizarMontoActual() {
+    if (!montoActualPrestamo || !selectPrestamo) return;
+    const opcion = selectPrestamo.selectedOptions[0];
+    const saldo = Number(opcion?.dataset.saldo || 0);
+    montoActualPrestamo.value = formatearCOP(saldo);
+}
+
 function mostrarEstadoTabla(cuerpo, columnas, mensaje) {
     if (!cuerpo) return;
     cuerpo.replaceChildren();
@@ -76,9 +96,7 @@ function mostrarEstadoTabla(cuerpo, columnas, mensaje) {
 function mostrarPrestamos(prestamos, pagos) {
     const cuerpo = document.getElementById("tablaPrestamosResumen");
     const btnSolicitar = document.getElementById("btnSolicitarPrestamo");
-    if (btnSolicitar) {
-        btnSolicitar.classList.toggle("d-none", esAdminPagos || prestamos.length > 0);
-    }
+    const btnAbonoPrincipal = document.getElementById("abrirDialogAbono");
     const pagosPorPrestamo = new Map();
     pagos.forEach((pago) => {
         const idPrestamo = Number(pago.idPrestamo);
@@ -89,6 +107,17 @@ function mostrarPrestamos(prestamos, pagos) {
     });
 
     const prestamoSeleccionadoPrevio = selectPrestamo?.value || "";
+    const tienePrestamoActivo = prestamos.some((prestamo) => {
+        const totalAbonado = pagosPorPrestamo.get(Number(prestamo.idPrestamo)) || 0;
+        return calcularSaldoRestante(prestamo, totalAbonado) > 0;
+    });
+
+    if (btnSolicitar) {
+        btnSolicitar.classList.toggle("d-none", esAdminPagos || tienePrestamoActivo);
+    }
+    if (btnAbonoPrincipal) {
+        btnAbonoPrincipal.classList.toggle("d-none", !tienePrestamoActivo);
+    }
 
     if (selectPrestamo) {
         selectPrestamo.replaceChildren();
@@ -116,28 +145,25 @@ function mostrarPrestamos(prestamos, pagos) {
     if (cuerpo) cuerpo.replaceChildren();
 
     prestamos.forEach((prestamo) => {
+        const valorPrestamo = Number(prestamo.valorPrestamo) || 0;
+        const numeroCuotas = Math.max(1, Number(prestamo.numeroCuotas) || 1);
+        const totalAbonado = pagosPorPrestamo.get(Number(prestamo.idPrestamo)) || 0;
+        const saldoRestante = calcularSaldoRestante(prestamo, totalAbonado);
+
         if (selectPrestamo) {
             const opcion = document.createElement("option");
             opcion.value = String(prestamo.idPrestamo);
             opcion.dataset.documento = prestamo.documento ?? "";
             opcion.dataset.nombre = `${prestamo.nombres ?? ""} ${prestamo.apellidos ?? ""}`.trim();
+            opcion.dataset.saldo = String(saldoRestante);
+            opcion.disabled = saldoRestante <= 0;
             opcion.textContent = `#${prestamo.idPrestamo} · ${opcion.dataset.nombre} · ${opcion.dataset.documento}`;
+            if (saldoRestante <= 0) opcion.textContent += " · Pagado";
             if (String(prestamo.idPrestamo) === prestamoSeleccionadoPrevio) {
                 opcion.selected = true;
             }
             selectPrestamo.append(opcion);
         }
-
-        const valorPrestamo = Number(prestamo.valorPrestamo) || 0;
-        const numeroCuotas = Math.max(1, Number(prestamo.numeroCuotas) || 1);
-        const tasaMensual = (Number(prestamo.tasaInteres) || 0) / 100;
-        const cuotaEstimada = tasaMensual > 0
-            ? valorPrestamo * (tasaMensual * Math.pow(1 + tasaMensual, numeroCuotas)) /
-                (Math.pow(1 + tasaMensual, numeroCuotas) - 1)
-            : valorPrestamo / numeroCuotas;
-        const totalEstimado = Math.round(cuotaEstimada * numeroCuotas);
-        const totalAbonado = pagosPorPrestamo.get(Number(prestamo.idPrestamo)) || 0;
-        const saldoRestante = Math.max(0, totalEstimado - totalAbonado);
 
         if (cuerpo) {
             const fila = document.createElement("tr");
@@ -176,13 +202,7 @@ function abrirDetallePrestamo(prestamo) {
         0
     );
     const valorPrestamo = Number(prestamo.valorPrestamo) || 0;
-    const numeroCuotas = Math.max(1, Number(prestamo.numeroCuotas) || 1);
-    const tasaMensual = (Number(prestamo.tasaInteres) || 0) / 100;
-    const cuotaEstimada = tasaMensual > 0
-        ? valorPrestamo * (tasaMensual * Math.pow(1 + tasaMensual, numeroCuotas)) /
-            (Math.pow(1 + tasaMensual, numeroCuotas) - 1)
-        : valorPrestamo / numeroCuotas;
-    const totalEstimado = Math.round(cuotaEstimada * numeroCuotas);
+    const saldoRestante = calcularSaldoRestante(prestamo, totalAbonado);
 
     document.getElementById("detalleCodigoPrestamo").textContent = `#${prestamo.idPrestamo}`;
     document.getElementById("detalleValorPrestamo").textContent = formatearCOP(valorPrestamo);
@@ -191,11 +211,10 @@ function abrirDetallePrestamo(prestamo) {
     document.getElementById("detalleCuotas").textContent = String(prestamo.numeroCuotas);
     document.getElementById("detalleFecha").textContent = prestamo.fechaPrestamo ?? "";
     document.getElementById("detalleTotalAbonado").textContent = formatearCOP(totalAbonado);
-    document.getElementById("detalleSaldo").textContent =
-        formatearCOP(Math.max(0, totalEstimado - totalAbonado));
+    document.getElementById("detalleSaldo").textContent = formatearCOP(saldoRestante);
     if (btnAbonarDetalle) {
         btnAbonarDetalle.dataset.idPrestamo = String(prestamo.idPrestamo);
-        btnAbonarDetalle.classList.remove("d-none");
+        btnAbonarDetalle.classList.toggle("d-none", saldoRestante <= 0);
     }
 
     const cuerpo = document.getElementById("tablaDetalleAbonos");
@@ -222,6 +241,7 @@ btnAbonarDetalle?.addEventListener("click", () => {
     if (!idPrestamo) return;
 
     if (selectPrestamo) selectPrestamo.value = idPrestamo;
+    actualizarMontoActual();
 
     const dialogAbono = document.getElementById("dialogAbono");
     const abrirDialogAbono = () => {
@@ -238,30 +258,88 @@ btnAbonarDetalle?.addEventListener("click", () => {
 
 function mostrarSolicitudes(solicitudes) {
     const cuerpo = document.getElementById("tablaSolicitudes");
+    const encabezadoAccion = document.getElementById("encabezadoSolicitudAccion");
     if (!cuerpo) return;
+    encabezadoAccion?.classList.toggle("d-none", !esAdminPagos);
     if (!solicitudes.length) {
-        mostrarEstadoTabla(cuerpo, 7, "No hay solicitudes de préstamo.");
+        mostrarEstadoTabla(cuerpo, esAdminPagos ? 8 : 7, "No hay solicitudes de préstamo.");
         return;
     }
 
     cuerpo.replaceChildren();
     solicitudes.forEach((solicitud) => {
         const fila = document.createElement("tr");
-        [
+        const valores = [
             `#${solicitud.idSolicitud}`,
             `${solicitud.nombres ?? ""} ${solicitud.apellidos ?? ""}`.trim(),
             formatearCOP(solicitud.valorSolicitado),
             String(solicitud.numeroCuotas),
             solicitud.fechaSolicitud,
             solicitud.mensaje,
-            solicitud.estado
-        ].forEach((valor) => {
+            normalizarEstadoSolicitud(solicitud.estado)
+        ];
+        valores.forEach((valor) => {
             const celda = document.createElement("td");
             celda.textContent = valor ?? "";
             fila.append(celda);
         });
+
+        if (esAdminPagos && String(solicitud.estado || "pendiente").toLowerCase() === "pendiente") {
+            const celdaAccion = document.createElement("td");
+            const botonUsar = document.createElement("button");
+            botonUsar.type = "button";
+            botonUsar.className = "btn btn-sm btn-light me-2";
+            botonUsar.textContent = "Usar solicitud";
+            botonUsar.addEventListener("click", () => {
+                window.dispatchEvent(new CustomEvent("solicitud:seleccionada", {
+                    detail: solicitud
+                }));
+            });
+            celdaAccion.append(botonUsar);
+
+            const botonDenegar = document.createElement("button");
+            botonDenegar.type = "button";
+            botonDenegar.className = "btn btn-sm btn-danger";
+            botonDenegar.textContent = "Denegar";
+            botonDenegar.addEventListener("click", () => denegarSolicitud(solicitud.idSolicitud));
+            celdaAccion.append(botonDenegar);
+            fila.append(celdaAccion);
+        }
         cuerpo.append(fila);
     });
+}
+
+function normalizarEstadoSolicitud(estado) {
+    const estados = {
+        pendiente: "Pendiente",
+        denegada: "Denegada",
+        aprobada: "Aprobada"
+    };
+    return estados[String(estado || "").toLowerCase()] || estado || "Pendiente";
+}
+
+async function denegarSolicitud(idSolicitud) {
+    if (!confirm("¿Denegar esta solicitud?")) return;
+
+    try {
+        const respuesta = await fetch("../api/api_solicitudes_prestamos.php", {
+            method: "DELETE",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ idSolicitud })
+        });
+        if (respuesta.status === 401) {
+            window.location.href = "login.html";
+            return;
+        }
+        const resultado = await leerJson(respuesta);
+        if (!respuesta.ok || !resultado.success) {
+            throw new Error(resultado.mensaje || resultado.message || "No se pudo denegar la solicitud");
+        }
+        alert(resultado.mensaje || "Solicitud denegada.");
+        await cargarDatosPagos();
+    } catch (error) {
+        alert(error.message);
+    }
 }
 
 async function consultarApi(url, mensajeError) {
@@ -296,7 +374,11 @@ async function cargarDatosPagos() {
         mostrarSolicitudes(solicitudes);
     } catch (error) {
         mostrarEstadoTabla(cuerpoPrestamos, 7, error.message);
-        mostrarEstadoTabla(document.getElementById("tablaSolicitudes"), 7, error.message);
+        mostrarEstadoTabla(
+            document.getElementById("tablaSolicitudes"),
+            esAdminPagos ? 8 : 7,
+            error.message
+        );
         if (selectPrestamo) {
             selectPrestamo.replaceChildren();
             const opcionError = document.createElement("option");
@@ -338,10 +420,6 @@ document.getElementById("formPagos")?.addEventListener("submit", async (e) => {
         const resultado = await leerJson(respuesta);
         if (!respuesta.ok || !resultado.success) {
             throw new Error(resultado.mensaje || resultado.message || "No se pudo registrar la cuota");
-        }
-        const inputRecibo = document.getElementById("numeroRecibo");
-        if (inputRecibo && resultado.idPago !== undefined) {
-            inputRecibo.value = resultado.idPago;
         }
         alert(resultado.mensaje);
         await cargarDatosPagos();
@@ -401,3 +479,5 @@ formSolicitud?.addEventListener("submit", async (e) => {
 
 cargarDatosPagos();
 calcularTotal();
+selectPrestamo?.addEventListener("change", actualizarMontoActual);
+window.addEventListener("prestamos:actualizados", cargarDatosPagos);

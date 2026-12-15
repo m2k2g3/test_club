@@ -19,12 +19,36 @@ class Pago
     public function registrar(float $valorCuota, string $fechaPago, int $idPrestamo): int
     {
         if ($valorCuota <= 0) {
-            throw new Exception("El valor de la cuota debe ser mayor que cero");
+            throw new DomainException("El valor de la cuota debe ser mayor que cero");
         }
 
         $prestamo = $this->obtenerPrestamo($idPrestamo);
         if (!$prestamo) {
-            throw new Exception("No existe un préstamo con ese código");
+            throw new DomainException("No existe un préstamo con ese código");
+        }
+
+        $consultaPagos = $this->conexion->prepare(
+            "SELECT COALESCE(SUM(valorCuota), 0) FROM pagos_cuotas WHERE idPrestamo = :idPrestamo"
+        );
+        $consultaPagos->execute([":idPrestamo" => $idPrestamo]);
+        $totalAbonado = (float)$consultaPagos->fetchColumn();
+
+        $valor = (float)$prestamo["valorPrestamo"];
+        $tasa = (float)$prestamo["tasaInteres"] / 100;
+        $cuotas = max(1, (int)$prestamo["numeroCuotas"]);
+        $totalEstimado = $tasa > 0
+            ? $valor * ($tasa * pow(1 + $tasa, $cuotas)) /
+                (pow(1 + $tasa, $cuotas) - 1) * $cuotas
+            : $valor;
+        $saldo = max(0, round($totalEstimado) - $totalAbonado);
+
+        if ($saldo <= 0) {
+            throw new DomainException("Este préstamo ya está pagado");
+        }
+        if ($valorCuota > $saldo) {
+            throw new DomainException(
+                "El abono excede el saldo actual: $" . number_format($saldo, 2)
+            );
         }
 
         $sql = "INSERT INTO pagos_cuotas (valorCuota, fechaPago, idPrestamo)
@@ -68,7 +92,8 @@ class Pago
 
     public function obtenerPrestamo(int $idPrestamo): ?array
     {
-        $sql = "SELECT p.idPrestamo, p.valorPrestamo, p.idAsociado, a.documento, a.nombres, a.apellidos
+        $sql = "SELECT p.idPrestamo, p.valorPrestamo, p.tasaInteres, p.numeroCuotas,
+                       p.idAsociado, a.documento, a.nombres, a.apellidos
                 FROM prestamos p
                 INNER JOIN asociados a ON p.idAsociado = a.idAsociado
                 WHERE p.idPrestamo = :idPrestamo";
