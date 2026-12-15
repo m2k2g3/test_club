@@ -22,7 +22,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     if (rol === 'admin') {
         if (seccionAdmin) seccionAdmin.classList.remove('d-none');
-        if (seccionAsociado) seccionAsociado.classList.remove('d-none');
+        if (seccionAsociado) seccionAsociado.classList.add('d-none');
     } else {
         if (seccionAdmin) seccionAdmin.classList.add('d-none');
         if (seccionAsociado) seccionAsociado.classList.remove('d-none');
