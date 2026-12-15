@@ -53,11 +53,12 @@
                             <th>Cuotas</th>
                             <th>Total abonado</th>
                             <th>Saldo restante</th>
+                            <th>Acciones</th>
                         </tr>
                     </thead>
                     <tbody id="tablaPrestamosResumen">
                         <tr>
-                            <td colspan="6" class="cargando-fila">Cargando préstamos...</td>
+                            <td colspan="7" class="cargando-fila">Cargando préstamos...</td>
                         </tr>
                     </tbody>
                 </table>
@@ -202,6 +203,76 @@
                         <button type="submit" class="btn-guardar">Enviar solicitud</button>
                     </div>
                 </form>
+            </div>
+        </div>
+    </div>
+
+    <div class="modal fade" id="modalDetallePrestamo" tabindex="-1"
+        aria-labelledby="tituloModalDetallePrestamo" aria-hidden="true">
+        <div class="modal-dialog modal-lg modal-dialog-scrollable">
+            <div class="modal-content modal-actividad">
+                <div class="modal-header">
+                    <h2 class="modal-title fs-5" id="tituloModalDetallePrestamo">
+                        Detalle del préstamo
+                    </h2>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="row g-3">
+                        <div class="col-md-4">
+                            <span class="form-label">Código</span>
+                            <div class="detalle-campo" id="detalleCodigoPrestamo">-</div>
+                        </div>
+                        <div class="col-md-4">
+                            <span class="form-label">Valor del préstamo</span>
+                            <div class="detalle-campo" id="detalleValorPrestamo">-</div>
+                        </div>
+                        <div class="col-md-4">
+                            <span class="form-label">Tasa</span>
+                            <div class="detalle-campo" id="detalleTasa">-</div>
+                        </div>
+                        <div class="col-md-4">
+                            <span class="form-label">Cuotas</span>
+                            <div class="detalle-campo" id="detalleCuotas">-</div>
+                        </div>
+                        <div class="col-md-4">
+                            <span class="form-label">Fecha</span>
+                            <div class="detalle-campo" id="detalleFecha">-</div>
+                        </div>
+                        <div class="col-md-4">
+                            <span class="form-label">Total abonado</span>
+                            <div class="detalle-campo" id="detalleTotalAbonado">-</div>
+                        </div>
+                        <div class="col-md-4">
+                            <span class="form-label">Saldo restante</span>
+                            <div class="detalle-campo" id="detalleSaldo">-</div>
+                        </div>
+                    </div>
+
+                    <h3 class="h6 mt-4 mb-3 text-white">Abonos registrados</h3>
+                    <div class="table-responsive">
+                        <table class="table tabla-actividades">
+                            <thead>
+                                <tr>
+                                    <th>Recibo</th>
+                                    <th>Valor abonado</th>
+                                    <th>Fecha de pago</th>
+                                </tr>
+                            </thead>
+                            <tbody id="tablaDetalleAbonos">
+                                <tr>
+                                    <td colspan="3" class="cargando-fila">Sin abonos registrados.</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn-cancelar" data-bs-dismiss="modal">Cerrar</button>
+                    <button type="button" class="btn-guardar d-none" id="btnAbonarDetalle">
+                        Registrar abono
+                    </button>
+                </div>
             </div>
         </div>
     </div>
