@@ -372,6 +372,12 @@ async function cargarDatosPagos() {
         pagosCargados = pagos;
         mostrarPrestamos(prestamos, pagos);
         mostrarSolicitudes(solicitudes);
+
+        const idDetalle = Number(new URLSearchParams(window.location.search).get("detalle"));
+        const prestamoDetalle = prestamos.find(
+            (prestamo) => Number(prestamo.idPrestamo) === idDetalle
+        );
+        if (prestamoDetalle) abrirDetallePrestamo(prestamoDetalle);
     } catch (error) {
         mostrarEstadoTabla(cuerpoPrestamos, 7, error.message);
         mostrarEstadoTabla(
@@ -422,7 +428,8 @@ document.getElementById("formPagos")?.addEventListener("submit", async (e) => {
             throw new Error(resultado.mensaje || resultado.message || "No se pudo registrar la cuota");
         }
         alert(resultado.mensaje);
-        await cargarDatosPagos();
+        const idPrestamo = Number(selectPrestamo.value);
+        window.location.href = `prestamos.html?detalle=${encodeURIComponent(idPrestamo)}`;
     } catch (error) {
         alert(error.message);
     } finally {
